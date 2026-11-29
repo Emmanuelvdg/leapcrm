@@ -3,7 +3,6 @@ import {
   type ObjectRecordCreateEvent,
 } from 'twenty-sdk/define';
 import { type DatabaseEventPayload } from 'twenty-sdk/logic-function';
-import { CoreApiClient } from 'twenty-client-sdk/core';
 
 import { TASK_CREATED_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER } from 'src/constants/universal-identifiers';
 import {
@@ -11,6 +10,7 @@ import {
   type TaskReminderFields,
 } from 'src/utils/compute-default-reminder';
 import { readReminderMinutesByTaskType } from 'src/utils/reminder-settings';
+import { updateTaskReminder } from 'src/utils/update-task-reminder';
 
 const handler = async (
   event: DatabaseEventPayload<ObjectRecordCreateEvent<TaskReminderFields>>,
@@ -32,12 +32,7 @@ const handler = async (
     return;
   }
 
-  // The generated client only knows these fields once the app is installed.
-  const taskData: Record<string, unknown> = { ...data };
-
-  await new CoreApiClient().mutation({
-    updateTask: { __args: { id: taskId, data: taskData }, id: true },
-  });
+  await updateTaskReminder({ taskId, data });
 };
 
 export default defineLogicFunction({

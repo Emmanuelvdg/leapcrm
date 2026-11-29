@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_REMINDER_MINUTES_BY_TASK_TYPE } from 'src/constants/reminder-settings';
-import { computeDefaultReminderOnCreate } from 'src/utils/compute-default-reminder';
+import {
+  computeDefaultReminderOnCreate,
+  computeDefaultReminderOnTypeChange,
+} from 'src/utils/compute-default-reminder';
 
 const reminderMinutesByTaskType = DEFAULT_REMINDER_MINUTES_BY_TASK_TYPE;
 
@@ -70,5 +73,81 @@ describe('computeDefaultReminderOnCreate', () => {
         reminderMinutesByTaskType: { ...reminderMinutesByTaskType, TO_DO: 10 },
       }),
     ).toEqual({ reminderMinutesBefore: 10 });
+  });
+});
+
+describe('computeDefaultReminderOnTypeChange', () => {
+  it('gives a task saved as a to-do the default of the type picked afterwards', () => {
+    expect(
+      computeDefaultReminderOnTypeChange({
+        before: { taskType: 'TO_DO', reminderMinutesBefore: null },
+        after: { taskType: 'MEETING', reminderMinutesBefore: null },
+        reminderMinutesByTaskType,
+      }),
+    ).toEqual({ reminderMinutesBefore: 30 });
+  });
+
+  it('moves a reminder that still holds the old type default to the new default', () => {
+    expect(
+      computeDefaultReminderOnTypeChange({
+        before: { taskType: 'CALL', reminderMinutesBefore: 15 },
+        after: { taskType: 'SITE_VISIT', reminderMinutesBefore: 15 },
+        reminderMinutesByTaskType,
+      }),
+    ).toEqual({ reminderMinutesBefore: 60 });
+
+    expect(
+      computeDefaultReminderOnTypeChange({
+        before: { taskType: 'MEETING', reminderMinutesBefore: 30 },
+        after: { taskType: 'TO_DO', reminderMinutesBefore: 30 },
+        reminderMinutesByTaskType,
+      }),
+    ).toEqual({ reminderMinutesBefore: null });
+  });
+
+  it('keeps a reminder the rep set, including zero', () => {
+    expect(
+      computeDefaultReminderOnTypeChange({
+        before: { taskType: 'CALL', reminderMinutesBefore: 45 },
+        after: { taskType: 'MEETING', reminderMinutesBefore: 45 },
+        reminderMinutesByTaskType,
+      }),
+    ).toBeNull();
+
+    expect(
+      computeDefaultReminderOnTypeChange({
+        before: { taskType: 'TO_DO', reminderMinutesBefore: 0 },
+        after: { taskType: 'MEETING', reminderMinutesBefore: 0 },
+        reminderMinutesByTaskType,
+      }),
+    ).toBeNull();
+  });
+
+  it('keeps a reminder set in the same update as the type', () => {
+    expect(
+      computeDefaultReminderOnTypeChange({
+        before: { taskType: 'TO_DO', reminderMinutesBefore: null },
+        after: { taskType: 'MEETING', reminderMinutesBefore: 5 },
+        reminderMinutesByTaskType,
+      }),
+    ).toBeNull();
+  });
+
+  it('does nothing when the type did not change or the new type has no default', () => {
+    expect(
+      computeDefaultReminderOnTypeChange({
+        before: { taskType: 'MEETING', reminderMinutesBefore: null },
+        after: { taskType: 'MEETING', reminderMinutesBefore: null },
+        reminderMinutesByTaskType,
+      }),
+    ).toBeNull();
+
+    expect(
+      computeDefaultReminderOnTypeChange({
+        before: { taskType: 'CALL', reminderMinutesBefore: null },
+        after: { taskType: 'TO_DO', reminderMinutesBefore: null },
+        reminderMinutesByTaskType,
+      }),
+    ).toBeNull();
   });
 });
