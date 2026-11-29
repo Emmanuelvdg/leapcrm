@@ -16,7 +16,7 @@ import {
 
 export default defineApplication({
   universalIdentifier: APPLICATION_UNIVERSAL_IDENTIFIER,
-  author: 'Your Jugaad',
+  author: 'clicksy.ai',
   category: 'Sales',
   displayName: APP_DISPLAY_NAME,
   description: APP_DESCRIPTION,

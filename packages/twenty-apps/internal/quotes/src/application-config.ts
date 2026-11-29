@@ -57,7 +57,7 @@ const textVariable = (
 
 export default defineApplication({
   universalIdentifier: APPLICATION_UNIVERSAL_IDENTIFIER,
-  author: 'Your Jugaad',
+  author: 'clicksy.ai',
   category: 'Sales',
   displayName: APP_DISPLAY_NAME,
   description: APP_DESCRIPTION,
@@ -89,7 +89,7 @@ export default defineApplication({
     ),
     [BRAND_COLOR_VARIABLE_NAME]: textVariable(
       BRAND_COLOR_VARIABLE_UNIVERSAL_IDENTIFIER,
-      'Accent colour of quotes as a hex code, e.g. #F16205.',
+      'Accent colour of quotes as a hex code, e.g. #2563EB.',
       DEFAULT_BRAND_COLOR,
     ),
     [DEFAULT_CURRENCY_VARIABLE_NAME]: textVariable(

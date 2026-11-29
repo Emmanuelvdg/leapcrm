@@ -38,7 +38,7 @@ jest.mock('~/loading/components/PageContentSkeletonLoader', () => ({
 }));
 
 jest.mock('~/pages/whatsapp/WhatsappEmbeddedSignup', () => ({
-  WhatsappEmbeddedSignup: () => <h1>Connect WhatsApp to Your Jugaad CRM</h1>,
+  WhatsappEmbeddedSignup: () => <h1>Connect WhatsApp to clicksy.ai</h1>,
 }));
 
 jest.mock('@/app/components/RootApp', () => ({
@@ -126,7 +126,7 @@ describe('DomainShell', () => {
 
       expect(
         await screen.findByRole('heading', {
-          name: 'Connect WhatsApp to Your Jugaad CRM',
+          name: 'Connect WhatsApp to clicksy.ai',
         }),
       ).toBeInTheDocument();
       expect(screen.queryByText('ROOT_APP')).not.toBeInTheDocument();

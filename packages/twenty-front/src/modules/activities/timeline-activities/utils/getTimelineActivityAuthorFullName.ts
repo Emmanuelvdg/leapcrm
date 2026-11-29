@@ -11,5 +11,5 @@ export const getTimelineActivityAuthorFullName = (
       ? 'You'
       : `${event.workspaceMember?.name.firstName} ${event.workspaceMember?.name.lastName}`;
   }
-  return 'Your Jugaad';
+  return 'clicksy.ai';
 };

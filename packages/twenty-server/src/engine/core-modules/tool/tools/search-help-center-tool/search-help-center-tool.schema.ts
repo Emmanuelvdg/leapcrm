@@ -4,7 +4,7 @@ export const SearchHelpCenterInputZodSchema = z.object({
   query: z
     .string()
     .describe(
-      'The search query to find relevant help articles about Your Jugaad CRM',
+      'The search query to find relevant help articles about clicksy.ai',
     ),
 });
 

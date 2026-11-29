@@ -1,4 +1,4 @@
-// Calling codes for the countries Your Jugaad customers mostly sell in; used to
+// Calling codes for the countries clicksy.ai customers mostly sell in; used to
 // recognise a local number that was typed with its country code but no "+".
 export const COUNTRY_CALLING_CODES: Record<string, string> = {
   AE: '971',

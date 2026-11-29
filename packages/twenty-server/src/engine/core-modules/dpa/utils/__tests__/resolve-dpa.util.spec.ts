@@ -223,7 +223,7 @@ describe('resolveDpa', () => {
     expect(text).toContain(DPO_NAME_AND_CONTACT);
   });
 
-  it('names Your Jugaad as the contact and never the upstream project', () => {
+  it('names clicksy.ai as the contact and never the upstream project', () => {
     for (const region of [DpaRegion.EU, DpaRegion.US]) {
       for (const mode of ['preview', 'signed'] as const) {
         const text = resolvedText(region, mode);

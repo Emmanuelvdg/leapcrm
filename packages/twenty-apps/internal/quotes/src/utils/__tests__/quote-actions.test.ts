@@ -33,7 +33,7 @@ const request = (
   quoteId: 'quote-1',
   opportunityId: null,
   note: null,
-  crmBaseUrl: 'https://acme.yourjugaad.cloud',
+  crmBaseUrl: 'https://acme.clicksy.ai',
   ...overrides,
 });
 
@@ -136,7 +136,7 @@ describe('runQuoteAction: approvals', () => {
     expect(taskData.assigneeId).toBe('member-manager');
     expect(taskData.title).toBe('Approve quote Q-2026-0007: 15% discount');
     expect(JSON.stringify(taskData.bodyV2)).toContain(
-      'https://acme.yourjugaad.cloud/object/quote/quote-1',
+      'https://acme.clicksy.ai/object/quote/quote-1',
     );
     expect(mutationsNamed('createTaskTarget')[0].args.data).toMatchObject({
       targetOpportunityId: 'deal-1',

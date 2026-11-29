@@ -24,7 +24,7 @@ describe('readQuoteSettings', () => {
 
     expect(settings.defaultCurrency).toBe('INR');
     expect(settings.defaultTaxScheme).toBe('VAT');
-    expect(settings.brandColor).toBe('#F16205');
+    expect(settings.brandColor).toBe('#2563EB');
     expect(settings.validDays).toBe(30);
     expect(settings.logoUrl).toBeNull();
     expect(settings.sellerName).toBeNull();

@@ -46,7 +46,7 @@ export const OnboardingImportPreviewSyncBadge = () => {
         size={theme.icon.size.md}
         color={themeCssVariables.font.color.tertiary}
       />
-      <StyledTwentyLogo src="/images/branding/your-jugaad-logo.png" alt="" />
+      <StyledTwentyLogo src="/images/branding/clicksy-logo.png" alt="" />
     </StyledBadge>
   );
 };

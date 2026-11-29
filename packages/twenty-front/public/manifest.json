@@ -1,9 +1,9 @@
 {
-  "short_name": "Your Jugaad",
-  "name": "Your Jugaad CRM",
+  "short_name": "clicksy.ai",
+  "name": "clicksy.ai",
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#F16205",
+  "theme_color": "#2563EB",
   "background_color": "#ffffff",
   "icons": [
     {

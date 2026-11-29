@@ -68,7 +68,7 @@ describe('WikidataDiscoveryProvider', () => {
     const query = new URLSearchParams(requestConfig.data).get('query') ?? '';
 
     expect(requestConfig.method).toBe('POST');
-    expect(requestConfig.headers['User-Agent']).toContain('YourJugaadCRM');
+    expect(requestConfig.headers['User-Agent']).toContain('clicksy');
     expect(query).toContain('mwapi:search "financial services"');
     expect(query).toContain('mwapi:search "bank"');
     expect(query).toContain('?country wdt:P297 "SG"');

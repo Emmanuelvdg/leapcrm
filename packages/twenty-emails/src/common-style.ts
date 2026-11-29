@@ -22,14 +22,14 @@ const grayScale = {
   gray0: '#ffffff',
 };
 
-// Your Jugaad palette from yourjugaad.com.
+// Palette from the clicksy.ai site.
 const brandColors = {
-  orange: '#F16205',
-  navy: '#1B2A3A',
-  mutedInk: '#4A5664',
+  blue: '#2563EB',
+  navy: '#111827',
+  mutedInk: '#526176',
   lightInk: '#7A8794',
-  warmGround: '#F7F5F1',
-  line: '#E3E2E0',
+  ground: '#F6F8FC',
+  line: '#E1E7F0',
 };
 
 export const canvasTheme = {
@@ -39,7 +39,7 @@ export const canvasTheme = {
       primary: brandColors.mutedInk,
       tertiary: brandColors.lightInk,
       inverted: grayScale.gray0,
-      blue: brandColors.orange,
+      blue: brandColors.blue,
     },
     family: 'Trebuchet MS', // Google Inter not working, we need to use a web safe font, see https://templates.mailchimp.com/design/typography/
     weight: {
@@ -59,8 +59,8 @@ export const canvasTheme = {
     color: { highlighted: brandColors.line },
   },
   background: {
-    colors: { highlight: brandColors.warmGround },
-    button: brandColors.orange,
+    colors: { highlight: brandColors.ground },
+    button: brandColors.blue,
     transparent: {
       medium: 'rgba(0, 0, 0, 0.08)',
       light: 'rgba(0, 0, 0, 0.04)',

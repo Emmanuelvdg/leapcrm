@@ -30,7 +30,7 @@ export default {
       label: 'Self hosted instance url',
       type: 'string',
       placeholder: 'https://crm.custom-url.com',
-      helpText: 'Set this only if you self-host Your Jugaad CRM',
+      helpText: 'Set this only if you self-host clicksy.ai',
     },
   ],
   connectionLabel: '{{data.currentWorkspace.displayName}}',

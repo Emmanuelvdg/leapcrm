@@ -79,7 +79,7 @@ export const Logo = ({
   to = AppPath.SignInUp,
 }: LogoProps) => {
   const { redirectToDefaultDomain } = useRedirectToDefaultDomain();
-  const defaultPrimaryLogoUrl = `${window.location.origin}/images/branding/your-jugaad-wordmark.png`;
+  const defaultPrimaryLogoUrl = `${window.location.origin}/images/branding/clicksy-wordmark.png`;
 
   const primaryLogoUrl = getImageAbsoluteURI({
     imageUrl: primaryLogo ?? defaultPrimaryLogoUrl,

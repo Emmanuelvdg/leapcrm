@@ -47,7 +47,7 @@ Application variables, editable per workspace after install:
 
 - `SELLER_NAME`, `SELLER_ADDRESS`, `SELLER_TAX_ID`: printed at the top of quotes. Without a name the workspace name is used.
 - `SELLER_STATE`: your GST state, e.g. `Maharashtra`.
-- `LOGO_URL`, `BRAND_COLOR`: optional logo image address and accent colour (default `#F16205`).
+- `LOGO_URL`, `BRAND_COLOR`: optional logo image address and accent colour (default `#2563EB`).
 - `DEFAULT_CURRENCY` (default `INR`), `DEFAULT_TAX_SCHEME` (`GST`, `VAT`, `SALES_TAX` or `NONE`), `QUOTE_VALID_DAYS` (default 30), `DEFAULT_TERMS`, `QUOTE_NUMBER_PREFIX` (default `Q`).
 - `DISCOUNT_APPROVAL_THRESHOLD`: highest line discount allowed without approval, in percent (default 10).
 - `APPROVER_EMAILS`: comma-separated emails of the teammates who approve. Leave empty to switch approvals off.
@@ -60,7 +60,7 @@ Run Yarn through Corepack (`corepack yarn ...`) so the version pinned in `packag
 ```bash
 corepack yarn install
 corepack yarn test
-corepack yarn twenty remote:add     # point at a Your Jugaad CRM server with an API key
+corepack yarn twenty remote:add     # point at a clicksy.ai server with an API key
 corepack yarn twenty -r <remote> dev
 ```
 

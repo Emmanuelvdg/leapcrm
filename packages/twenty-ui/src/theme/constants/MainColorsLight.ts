@@ -21,8 +21,8 @@ export const MAIN_COLORS_LIGHT = {
   cyan: RadixColors.cyanP3.cyan9,
   sky: RadixColors.skyP3.sky9,
   // The theme's blue is its interactive colour (checkboxes, focus, links), so
-  // it carries the brand orange like links and focus rings on yourjugaad.com.
-  blue: 'color(display-p3 0.878 0.420 0.173)',
+  // it is the exact brand blue of links and buttons on clicksy.ai.
+  blue: 'color(display-p3 0.213 0.383 0.889)',
 
   iris: RadixColors.irisP3.iris9,
   violet: RadixColors.violetP3.violet9,

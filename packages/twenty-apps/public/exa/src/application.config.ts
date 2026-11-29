@@ -9,8 +9,8 @@ export default defineApplication({
   universalIdentifier: APPLICATION_UNIVERSAL_IDENTIFIER,
   displayName: 'Exa',
   description:
-    'Structured web search powered by Exa. Surfaces entity-aware results (companies, people, research, news) to Your Jugaad CRM AI agents.',
-  author: 'Your Jugaad',
+    'Structured web search powered by Exa. Surfaces entity-aware results (companies, people, research, news) to clicksy.ai AI agents.',
+  author: 'clicksy.ai',
   category: 'Search',
   logoUrl: 'public/exa-logomark.svg',
   websiteUrl:

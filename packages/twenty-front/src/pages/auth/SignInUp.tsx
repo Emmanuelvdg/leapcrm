@@ -116,7 +116,7 @@ export const SignInUp = () => {
     }
 
     if (isGlobalScope) {
-      return t`Welcome to Your Jugaad CRM`;
+      return t`Welcome to clicksy.ai`;
     }
 
     const workspaceName = workspacePublicData?.displayName;

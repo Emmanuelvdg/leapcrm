@@ -108,7 +108,7 @@ export const UserGuidePage = () => {
 
   return (
     <>
-      <PageTitle title={t`User Guide | Your Jugaad CRM`} />
+      <PageTitle title={t`User Guide | clicksy.ai`} />
       <StyledPage>
         <StyledNav>
           <StyledNavTitle>{t`User guide`}</StyledNavTitle>

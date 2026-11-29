@@ -155,7 +155,7 @@ export const SignInUpWithCredentials = ({
         <MainButton
           title={
             isGlobalScope
-              ? t`Create a Your Jugaad CRM account`
+              ? t`Create a clicksy.ai account`
               : t`Join workspace`
           }
           type="button"

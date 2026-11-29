@@ -9,7 +9,7 @@ export const SIGNATURE_VIEWBOX_WIDTH = 600;
 export const SIGNATURE_VIEWBOX_HEIGHT = 200;
 
 const pageStyles = (brandColor: string) => `
-:root { --brand: ${brandColor}; --ink: #10202E; --muted: #5B6773; --line: #E3E0DA; --ground: #F7F5F1; }
+:root { --brand: ${brandColor}; --ink: #111827; --muted: #526176; --line: #E1E7F0; --ground: #F6F8FC; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--ground); color: var(--ink); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
 .sheet { max-width: 860px; margin: 24px auto; background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(16,32,46,.08), 0 8px 24px rgba(16,32,46,.06); padding: 40px; border-top: 6px solid var(--brand); }
@@ -63,7 +63,7 @@ button:disabled { opacity: .6; cursor: not-allowed; }
 `;
 
 const signatureSvg = (path: string) =>
-  `<svg class="signature" viewBox="0 0 ${SIGNATURE_VIEWBOX_WIDTH} ${SIGNATURE_VIEWBOX_HEIGHT}" role="img" aria-label="Signature"><path d="${escapeHtml(path)}" fill="none" stroke="#10202E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  `<svg class="signature" viewBox="0 0 ${SIGNATURE_VIEWBOX_WIDTH} ${SIGNATURE_VIEWBOX_HEIGHT}" role="img" aria-label="Signature"><path d="${escapeHtml(path)}" fill="none" stroke="#111827" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 const lines = (values: (string | null | undefined)[]) =>
   values
@@ -178,7 +178,7 @@ const PAGE_SCRIPT = `
   var context = pad.getContext('2d');
   var strokes = [];
   var current = null;
-  context.lineWidth = 3; context.lineCap = 'round'; context.lineJoin = 'round'; context.strokeStyle = '#10202E';
+  context.lineWidth = 3; context.lineCap = 'round'; context.lineJoin = 'round'; context.strokeStyle = '#111827';
   function point(event) {
     var box = pad.getBoundingClientRect();
     return [ (event.clientX - box.left) * pad.width / box.width, (event.clientY - box.top) * pad.height / box.height ];

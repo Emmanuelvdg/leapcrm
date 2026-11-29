@@ -84,7 +84,7 @@ export class McpConnectionOAuthFlowService {
           await this.mcpDynamicClientRegistrationService.register({
             registrationEndpoint: discovered.registrationEndpoint,
             redirectUri: callbackUrl,
-            clientName: `Your Jugaad CRM: ${connection.name}`,
+            clientName: `clicksy.ai: ${connection.name}`,
           });
 
         await this.mcpConnectionService.persistDynamicClientRegistration(

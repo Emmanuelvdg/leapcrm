@@ -7,9 +7,9 @@ const logoStyle = {
 export const Logo = () => {
   return (
     <Img
-      src="https://leapcrm.tech/images/branding/your-jugaad-wordmark.png"
-      alt="Your Jugaad CRM logo"
-      width="135"
+      src="https://leapcrm.tech/images/branding/clicksy-wordmark.png"
+      alt="clicksy.ai logo"
+      width="127"
       height="32"
       style={logoStyle}
     />

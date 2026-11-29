@@ -69,7 +69,7 @@ export const buildGooseInstallLink = (mcpServerUrl: string) => {
     timeout: '300',
     id: MCP_SETUP.server.name,
     name: MCP_SETUP.server.displayName,
-    description: 'Access your workspace in Your Jugaad CRM through MCP',
+    description: 'Access your workspace in clicksy.ai through MCP',
   });
 
   params.append(

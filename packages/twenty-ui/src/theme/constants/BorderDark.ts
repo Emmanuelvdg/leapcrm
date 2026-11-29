@@ -13,8 +13,8 @@ export const BORDER_DARK = {
     danger: COLOR_DARK.red5,
     blue: COLOR_DARK.blue7,
     transparentStrong: TRANSPARENT_COLORS_DARK.gray4,
-    control: 'color(display-p3 0.409 0.446 0.486)',
-    focus: 'color(display-p3 0.878 0.420 0.173)',
+    control: 'color(display-p3 0.414 0.442 0.497)',
+    focus: 'color(display-p3 0.213 0.383 0.889)',
   },
   ...BORDER_COMMON,
 };

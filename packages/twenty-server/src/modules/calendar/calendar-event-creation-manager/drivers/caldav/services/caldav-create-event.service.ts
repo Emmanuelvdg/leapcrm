@@ -41,7 +41,7 @@ export class CalDavCreateEventService implements CalendarEventCreationDriver {
       }
 
       const uid = uuid();
-      const calendar = ical({ prodId: '//YourJugaad//Calendar//EN' });
+      const calendar = ical({ prodId: '//clicksy.ai//Calendar//EN' });
 
       calendar.createEvent({
         id: uid,
