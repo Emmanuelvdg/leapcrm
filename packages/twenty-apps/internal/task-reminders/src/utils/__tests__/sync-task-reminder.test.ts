@@ -22,7 +22,10 @@ const createClient = (currentTask: unknown) => {
 };
 
 const writtenData = (mutation: ReturnType<typeof vi.fn>) =>
-  mutation.mock.calls[0]?.[0]?.updateTask?.__args?.data;
+  mutation.mock.calls[0]?.[0]?.updateTasks?.__args?.data;
+
+const writeFilter = (mutation: ReturnType<typeof vi.fn>) =>
+  mutation.mock.calls[0]?.[0]?.updateTasks?.__args?.filter;
 
 describe('syncTaskReminderOnTaskCreated', () => {
   it('gives a new task without a reminder the default of its type', async () => {
@@ -39,6 +42,26 @@ describe('syncTaskReminderOnTaskCreated', () => {
     });
 
     expect(writtenData(mutation)).toEqual({ reminderMinutesBefore: 30 });
+  });
+
+  it('only writes while the task still has the type and reminder it read', async () => {
+    const { client, mutation } = createClient({
+      id: 'task-1',
+      taskType: 'MEETING',
+      reminderMinutesBefore: null,
+    });
+
+    await syncTaskReminderOnTaskCreated({
+      client,
+      taskId: 'task-1',
+      reminderMinutesByTaskType,
+    });
+
+    expect(writeFilter(mutation)).toEqual({
+      id: { eq: 'task-1' },
+      taskType: { eq: 'MEETING' },
+      reminderMinutesBefore: { is: 'NULL' },
+    });
   });
 
   it('does not overwrite a reminder the rep set before the delayed job ran', async () => {
@@ -103,6 +126,11 @@ describe('syncTaskReminderOnTaskTypeUpdated', () => {
     });
 
     expect(writtenData(mutation)).toEqual({ reminderMinutesBefore: 30 });
+    expect(writeFilter(mutation)).toEqual({
+      id: { eq: 'task-1' },
+      taskType: { eq: 'MEETING' },
+      reminderMinutesBefore: { eq: 15 },
+    });
   });
 
   it('does not overwrite a reminder the rep set after the type change', async () => {

@@ -14,6 +14,9 @@ import {
   TASK_TYPE_TO_DO_OPTION_ID,
 } from 'src/constants/universal-identifiers';
 
+// The server places app fields in the record page's System section and refuses
+// an app view field for the same pair, so moving them to General is a manual
+// layout step (see README).
 export default defineField({
   universalIdentifier: TASK_TYPE_FIELD_UNIVERSAL_IDENTIFIER,
   objectUniversalIdentifier:

@@ -6,12 +6,10 @@ import {
   type TaskReminderFields,
 } from 'src/utils/compute-default-reminder';
 import { type ReminderMinutesByTaskType } from 'src/utils/reminder-settings';
-import { updateTaskReminder } from 'src/utils/update-task-reminder';
-
-type CurrentTaskReminderFields = {
-  taskType: string | null;
-  reminderMinutesBefore: number | null;
-};
+import {
+  type CurrentTaskReminderFields,
+  updateTaskReminder,
+} from 'src/utils/update-task-reminder';
 
 const fetchCurrentTaskReminderFields = async ({
   client,
@@ -69,7 +67,7 @@ export const syncTaskReminderOnTaskCreated = async ({
   });
 
   if (data) {
-    await updateTaskReminder({ client, taskId, data });
+    await updateTaskReminder({ client, taskId, expected: current, data });
   }
 };
 
@@ -99,6 +97,6 @@ export const syncTaskReminderOnTaskTypeUpdated = async ({
   });
 
   if (data) {
-    await updateTaskReminder({ client, taskId, data });
+    await updateTaskReminder({ client, taskId, expected: current, data });
   }
 };
