@@ -1,0 +1,87 @@
+import { defineView, ViewSortDirection, ViewType } from 'twenty-sdk/define';
+
+import {
+  SALES_TEAM_MANAGER_RELATION_UNIVERSAL_IDENTIFIER,
+  SALES_TEAM_MEMBERS_RELATION_UNIVERSAL_IDENTIFIER,
+  SALES_TEAM_NAME_FIELD_UNIVERSAL_IDENTIFIER,
+  SALES_TEAM_OBJECT_UNIVERSAL_IDENTIFIER,
+  SALES_TEAM_PARENT_TEAM_RELATION_UNIVERSAL_IDENTIFIER,
+  SALES_TEAM_REGION_FIELD_UNIVERSAL_IDENTIFIER,
+  SALES_TEAM_SUB_TEAMS_RELATION_UNIVERSAL_IDENTIFIER,
+  TEAM_TREE_VIEW_MANAGER_UNIVERSAL_IDENTIFIER,
+  TEAM_TREE_VIEW_MEMBERS_UNIVERSAL_IDENTIFIER,
+  TEAM_TREE_VIEW_NAME_UNIVERSAL_IDENTIFIER,
+  TEAM_TREE_VIEW_PARENT_TEAM_UNIVERSAL_IDENTIFIER,
+  TEAM_TREE_VIEW_REGION_UNIVERSAL_IDENTIFIER,
+  TEAM_TREE_VIEW_SORT_UNIVERSAL_IDENTIFIER,
+  TEAM_TREE_VIEW_SUB_TEAMS_UNIVERSAL_IDENTIFIER,
+  TEAM_TREE_VIEW_UNIVERSAL_IDENTIFIER,
+} from 'src/constants/universal-identifiers';
+
+const column = (
+  universalIdentifier: string,
+  fieldMetadataUniversalIdentifier: string,
+  position: number,
+  size: number,
+) => ({
+  universalIdentifier,
+  fieldMetadataUniversalIdentifier,
+  position,
+  isVisible: true,
+  size,
+});
+
+export default defineView({
+  universalIdentifier: TEAM_TREE_VIEW_UNIVERSAL_IDENTIFIER,
+  name: 'Team tree',
+  objectUniversalIdentifier: SALES_TEAM_OBJECT_UNIVERSAL_IDENTIFIER,
+  type: ViewType.TABLE,
+  icon: 'IconHierarchy2',
+  position: 0,
+  fields: [
+    column(
+      TEAM_TREE_VIEW_NAME_UNIVERSAL_IDENTIFIER,
+      SALES_TEAM_NAME_FIELD_UNIVERSAL_IDENTIFIER,
+      0,
+      200,
+    ),
+    column(
+      TEAM_TREE_VIEW_PARENT_TEAM_UNIVERSAL_IDENTIFIER,
+      SALES_TEAM_PARENT_TEAM_RELATION_UNIVERSAL_IDENTIFIER,
+      1,
+      180,
+    ),
+    column(
+      TEAM_TREE_VIEW_SUB_TEAMS_UNIVERSAL_IDENTIFIER,
+      SALES_TEAM_SUB_TEAMS_RELATION_UNIVERSAL_IDENTIFIER,
+      2,
+      240,
+    ),
+    column(
+      TEAM_TREE_VIEW_MANAGER_UNIVERSAL_IDENTIFIER,
+      SALES_TEAM_MANAGER_RELATION_UNIVERSAL_IDENTIFIER,
+      3,
+      180,
+    ),
+    column(
+      TEAM_TREE_VIEW_REGION_UNIVERSAL_IDENTIFIER,
+      SALES_TEAM_REGION_FIELD_UNIVERSAL_IDENTIFIER,
+      4,
+      160,
+    ),
+    column(
+      TEAM_TREE_VIEW_MEMBERS_UNIVERSAL_IDENTIFIER,
+      SALES_TEAM_MEMBERS_RELATION_UNIVERSAL_IDENTIFIER,
+      5,
+      260,
+    ),
+  ],
+  sorts: [
+    {
+      universalIdentifier: TEAM_TREE_VIEW_SORT_UNIVERSAL_IDENTIFIER,
+      fieldMetadataUniversalIdentifier:
+        SALES_TEAM_NAME_FIELD_UNIVERSAL_IDENTIFIER,
+      direction: ViewSortDirection.ASC,
+    },
+  ],
+});
