@@ -355,6 +355,28 @@ export class WorkflowVersionStepOperationsWorkspaceService {
           },
         };
       }
+      case WorkflowActionType.SEND_NOTIFICATION: {
+        return {
+          builtStep: {
+            ...baseStep,
+            name: 'Send Notification',
+            type: WorkflowActionType.SEND_NOTIFICATION,
+            settings: {
+              ...BASE_STEP_DEFINITION,
+              input: {
+                recipientType: 'MEMBER',
+                workspaceMemberIds: [],
+                roleId: null,
+                recordOwnerWorkspaceMemberId: null,
+                title: '',
+                body: '',
+                link: '',
+                shouldSendEmail: false,
+              },
+            },
+          },
+        };
+      }
       case WorkflowActionType.CREATE_CALENDAR_EVENT: {
         return {
           builtStep: {

@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { Command, CommandRunner } from 'nest-commander';
 import { isDefined } from 'twenty-shared/utils';
 
+import { NotificationCleanupCronCommand } from 'src/engine/core-modules/notification/crons/commands/notification-cleanup.cron.command';
 import { MarketplaceCatalogSyncCronCommand } from 'src/engine/core-modules/application/application-marketplace/crons/commands/marketplace-catalog-sync.cron.command';
 import { StaleRegistrationCleanupCronCommand } from 'src/engine/core-modules/application/application-oauth/stale-registration-cleanup/commands/stale-registration-cleanup.cron.command';
 import { ApplicationVersionCheckCronCommand } from 'src/engine/core-modules/application/application-upgrade/crons/commands/application-version-check.cron.command';
@@ -77,6 +78,7 @@ export class CronRegisterAllCommand extends CommandRunner {
     private readonly pendingFileCleanupCronCommand: PendingFileCleanupCronCommand,
     private readonly billingReminderCronCommand: BillingReminderCronCommand,
     private readonly userSessionCleanupCronCommand: UserSessionCleanupCronCommand,
+    private readonly notificationCleanupCronCommand: NotificationCleanupCronCommand,
     private readonly prospectingJobReconcileCronCommand: ProspectingJobReconcileCronCommand,
     private readonly icpScoreAllCronCommand: IcpScoreAllCronCommand,
     private readonly twentyConfigService: TwentyConfigService,
@@ -216,6 +218,10 @@ export class CronRegisterAllCommand extends CommandRunner {
       {
         name: 'UserSessionCleanup',
         command: this.userSessionCleanupCronCommand,
+      },
+      {
+        name: 'NotificationCleanup',
+        command: this.notificationCleanupCronCommand,
       },
       {
         name: 'ProspectingJobReconcile',

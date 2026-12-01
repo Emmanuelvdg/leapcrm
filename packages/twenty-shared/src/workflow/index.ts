@@ -81,6 +81,11 @@ export {
   workflowEmailFilesSchema,
   workflowSendEmailActionSettingsSchema,
 } from './schemas/send-email-action-settings-schema';
+export { workflowSendNotificationActionSchema } from './schemas/send-notification-action-schema';
+export {
+  workflowSendNotificationRecipientTypeSchema,
+  workflowSendNotificationActionSettingsSchema,
+} from './schemas/send-notification-action-settings-schema';
 export { stepFilterGroupSchema } from './schemas/step-filter-group-schema';
 export { stepFilterSchema } from './schemas/step-filter-schema';
 export { workflowUpdateRecordActionSchema } from './schemas/update-record-action-schema';

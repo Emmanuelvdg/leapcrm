@@ -37,6 +37,7 @@ export const WorkflowDiagramStepNodeIcon = ({
         case 'MCP_TOOL_CALL':
         case 'API_CONNECTION_CALL':
         case 'SEND_EMAIL':
+        case 'SEND_NOTIFICATION':
         case 'DRAFT_EMAIL':
         case 'CREATE_CALENDAR_EVENT': {
           return (

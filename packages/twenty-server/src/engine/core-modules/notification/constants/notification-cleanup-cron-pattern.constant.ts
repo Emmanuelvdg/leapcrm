@@ -1,0 +1,1 @@
+export const NOTIFICATION_CLEANUP_CRON_PATTERN = '30 3 * * *';

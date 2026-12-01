@@ -72,3 +72,9 @@ export type { AppKeyValue, AppKeyValueScope } from 'twenty-shared/application';
 
 export { Response } from '@/sdk/logic-function/response';
 export type { ResponseInit } from '@/sdk/logic-function/response';
+
+export { sendNotification } from '@/sdk/logic-function/notifications/send-notification';
+export type {
+  SendNotificationInput,
+  SentNotification,
+} from '@/sdk/logic-function/notifications/send-notification';

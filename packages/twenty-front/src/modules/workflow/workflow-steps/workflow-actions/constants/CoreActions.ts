@@ -6,6 +6,7 @@ import { HTTP_REQUEST_ACTION } from '@/workflow/workflow-steps/workflow-actions/
 import { API_CONNECTION_CALL_ACTION } from '@/workflow/workflow-steps/workflow-actions/constants/actions/ApiConnectionCallAction';
 import { MCP_TOOL_CALL_ACTION } from '@/workflow/workflow-steps/workflow-actions/constants/actions/McpToolCallAction';
 import { SEND_EMAIL_ACTION } from '@/workflow/workflow-steps/workflow-actions/constants/actions/SendEmailAction';
+import { SEND_NOTIFICATION_ACTION } from '@/workflow/workflow-steps/workflow-actions/constants/actions/SendNotificationAction';
 
 export const CORE_ACTIONS: Array<{
   defaultLabel: string;
@@ -13,6 +14,7 @@ export const CORE_ACTIONS: Array<{
     WorkflowActionType,
     | 'CODE'
     | 'SEND_EMAIL'
+    | 'SEND_NOTIFICATION'
     | 'DRAFT_EMAIL'
     | 'HTTP_REQUEST'
     | 'MCP_TOOL_CALL'
@@ -22,6 +24,7 @@ export const CORE_ACTIONS: Array<{
   icon: string;
 }> = [
   SEND_EMAIL_ACTION,
+  SEND_NOTIFICATION_ACTION,
   DRAFT_EMAIL_ACTION,
   CREATE_CALENDAR_EVENT_ACTION,
   CODE_ACTION,

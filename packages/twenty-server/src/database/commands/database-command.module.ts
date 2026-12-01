@@ -32,6 +32,7 @@ import { EventLogCleanupModule } from 'src/engine/core-modules/event-logs/cleanu
 import { FeatureFlagModule } from 'src/engine/core-modules/feature-flag/feature-flag.module';
 import { RotateSigningKeysCronCommand } from 'src/engine/core-modules/jwt/crons/commands/rotate-signing-keys.cron.command';
 import { FileModule } from 'src/engine/core-modules/file/file.module';
+import { NotificationModule } from 'src/engine/core-modules/notification/notification.module';
 import { ProspectingJobModule } from 'src/engine/core-modules/prospecting-job/prospecting-job.module';
 import { IcpScoringModule } from 'src/modules/icp-analysis/scoring/icp-scoring.module';
 import { PublicDomainModule } from 'src/engine/core-modules/public-domain/public-domain.module';
@@ -105,6 +106,7 @@ import { WorkflowCoreConsistencyModule } from 'src/modules/workflow/workflow-cor
     UserSessionModule,
     WhatsappChannelModule,
     ProspectingJobModule,
+    NotificationModule,
     IcpScoringModule,
   ],
   providers: [
