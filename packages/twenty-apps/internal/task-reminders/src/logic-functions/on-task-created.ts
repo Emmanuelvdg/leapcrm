@@ -3,14 +3,12 @@ import {
   type ObjectRecordCreateEvent,
 } from 'twenty-sdk/define';
 import { type DatabaseEventPayload } from 'twenty-sdk/logic-function';
+import { CoreApiClient } from 'twenty-client-sdk/core';
 
 import { TASK_CREATED_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER } from 'src/constants/universal-identifiers';
-import {
-  computeDefaultReminderOnCreate,
-  type TaskReminderFields,
-} from 'src/utils/compute-default-reminder';
+import { type TaskReminderFields } from 'src/utils/compute-default-reminder';
 import { readReminderMinutesByTaskType } from 'src/utils/reminder-settings';
-import { updateTaskReminder } from 'src/utils/update-task-reminder';
+import { syncTaskReminderOnTaskCreated } from 'src/utils/sync-task-reminder';
 
 const handler = async (
   event: DatabaseEventPayload<ObjectRecordCreateEvent<TaskReminderFields>>,
@@ -21,18 +19,13 @@ const handler = async (
     return;
   }
 
-  const data = computeDefaultReminderOnCreate({
-    task: event.properties.after ?? {},
+  await syncTaskReminderOnTaskCreated({
+    client: new CoreApiClient(),
+    taskId,
     reminderMinutesByTaskType: readReminderMinutesByTaskType(
       (name) => process.env[name],
     ),
   });
-
-  if (!data) {
-    return;
-  }
-
-  await updateTaskReminder({ taskId, data });
 };
 
 export default defineLogicFunction({

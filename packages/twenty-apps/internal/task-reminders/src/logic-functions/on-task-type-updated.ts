@@ -3,14 +3,12 @@ import {
   type ObjectRecordUpdateEvent,
 } from 'twenty-sdk/define';
 import { type DatabaseEventPayload } from 'twenty-sdk/logic-function';
+import { CoreApiClient } from 'twenty-client-sdk/core';
 
 import { TASK_TYPE_UPDATED_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER } from 'src/constants/universal-identifiers';
-import {
-  computeDefaultReminderOnTypeChange,
-  type TaskReminderFields,
-} from 'src/utils/compute-default-reminder';
+import { type TaskReminderFields } from 'src/utils/compute-default-reminder';
 import { readReminderMinutesByTaskType } from 'src/utils/reminder-settings';
-import { updateTaskReminder } from 'src/utils/update-task-reminder';
+import { syncTaskReminderOnTaskTypeUpdated } from 'src/utils/sync-task-reminder';
 
 const handler = async (
   event: DatabaseEventPayload<ObjectRecordUpdateEvent<TaskReminderFields>>,
@@ -21,19 +19,15 @@ const handler = async (
     return;
   }
 
-  const data = computeDefaultReminderOnTypeChange({
+  await syncTaskReminderOnTaskTypeUpdated({
+    client: new CoreApiClient(),
+    taskId,
     before: event.properties.before ?? {},
     after: event.properties.after ?? {},
     reminderMinutesByTaskType: readReminderMinutesByTaskType(
       (name) => process.env[name],
     ),
   });
-
-  if (!data) {
-    return;
-  }
-
-  await updateTaskReminder({ taskId, data });
 };
 
 // Only taskType is watched: the reminder this function writes back is not in
