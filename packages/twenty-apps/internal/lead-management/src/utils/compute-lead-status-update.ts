@@ -7,6 +7,8 @@ export type PersonLeadFields = {
   id?: string | null;
   leadStatus?: string | null;
   leadStatusChangedAt?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
   createdBy?: { source?: string | null } | null;
 };
 

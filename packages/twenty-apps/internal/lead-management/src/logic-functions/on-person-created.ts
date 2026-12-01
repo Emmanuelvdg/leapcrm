@@ -6,11 +6,8 @@ import { type DatabaseEventPayload } from 'twenty-sdk/logic-function';
 import { CoreApiClient } from 'twenty-client-sdk/core';
 
 import { PERSON_CREATED_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER } from 'src/constants/universal-identifiers';
-import {
-  computeLeadStatusUpdateOnCreate,
-  type PersonLeadFields,
-} from 'src/utils/compute-lead-status-update';
-import { updatePersonLeadFields } from 'src/utils/update-person-lead-fields';
+import { type PersonLeadFields } from 'src/utils/compute-lead-status-update';
+import { syncLeadStatusOnPersonCreated } from 'src/utils/sync-person-lead-status';
 
 const handler = async (
   event: DatabaseEventPayload<ObjectRecordCreateEvent<PersonLeadFields>>,
@@ -21,19 +18,11 @@ const handler = async (
     return;
   }
 
-  const data = computeLeadStatusUpdateOnCreate({
-    person: event.properties.after ?? {},
-    now: new Date(),
-  });
-
-  if (!data) {
-    return;
-  }
-
-  await updatePersonLeadFields({
+  await syncLeadStatusOnPersonCreated({
     client: new CoreApiClient(),
     personId,
-    data,
+    person: event.properties.after ?? {},
+    now: new Date(),
   });
 };
 
