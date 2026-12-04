@@ -38,6 +38,10 @@ export const buildTeamTree = (
     childrenByParentId.set(team.parentTeamId, siblings);
   }
 
+  // Archived teams are not fetched, so a team whose parent was archived has no
+  // entry to hang under and becomes a root of its own: it and its sub-teams
+  // stay reachable from it, not from the archived team's ancestors, rather
+  // than being silently re-parented to a team nobody chose.
   const rootTeam = teamById.get(rootTeamId);
 
   if (rootTeam === undefined) {

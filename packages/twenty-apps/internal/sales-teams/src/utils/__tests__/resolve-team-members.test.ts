@@ -118,6 +118,21 @@ describe('resolveTeamMembers', () => {
     expect(result.members.map(({ id }) => id)).toEqual(['m1']);
   });
 
+  it('treats a team whose parent was archived as a root of its own', () => {
+    // north was archived, so it is not in the fetched teams
+    const teamsWithoutNorth = TEAMS.filter(({ id }) => id !== 'north');
+
+    expect(
+      resolveTeamMembers('india', teamsWithoutNorth, MEMBERS).members.map(
+        ({ id }) => id,
+      ),
+    ).toEqual(['asha', 'kiran']);
+    expect(resolveTeamMembers('delhi', teamsWithoutNorth, MEMBERS)).toEqual({
+      teamIds: ['delhi'],
+      members: [member('meera', 'delhi')],
+    });
+  });
+
   it('returns no members for an unknown team', () => {
     expect(resolveTeamMembers('missing', TEAMS, MEMBERS)).toEqual({
       teamIds: [],

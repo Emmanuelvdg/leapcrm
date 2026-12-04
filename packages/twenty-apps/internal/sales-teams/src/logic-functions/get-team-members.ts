@@ -33,9 +33,9 @@ type GetTeamMembersResult = {
   members: {
     id: string;
     name: string;
-    email: string | null;
-    teamId: string | null;
-    reportsToId: string | null;
+    email: string;
+    teamId: string;
+    reportsToId: string;
   }[];
 };
 
@@ -73,9 +73,10 @@ const handler = async (input: {
     members: members.map((member) => ({
       id: member.id,
       name: formatMemberName(member),
-      email: member.userEmail,
-      teamId: member.teamId,
-      reportsToId: member.reportsToId,
+      // The output schema declares strings, so missing values are '' not null.
+      email: member.userEmail ?? '',
+      teamId: member.teamId ?? '',
+      reportsToId: member.reportsToId ?? '',
     })),
   };
 };

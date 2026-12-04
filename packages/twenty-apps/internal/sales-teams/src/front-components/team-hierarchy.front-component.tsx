@@ -4,6 +4,7 @@ import { defineFrontComponent } from 'twenty-sdk/define';
 import { AppPath, navigate, useRecordId } from 'twenty-sdk/front-component';
 
 import { TEAM_HIERARCHY_FRONT_COMPONENT_UNIVERSAL_IDENTIFIER } from 'src/constants/universal-identifiers';
+import { wouldCreateReportingCycle } from 'src/utils/reporting-lines';
 import {
   buildTeamTree,
   type TeamTreeEntry,
@@ -15,6 +16,11 @@ import {
   type TeamMemberRecord,
   updateReportsTo,
 } from 'src/utils/team-records';
+import {
+  fetchCanEditWorkspaceMembers,
+  isPermissionDeniedError,
+  WORKSPACE_MEMBERS_PERMISSION_MESSAGE,
+} from 'src/utils/workspace-member-permissions';
 
 // Theme tokens are inlined as CSS-variable values: the SDK mocks the UI package
 // during manifest extraction, so importing them at module level would be undefined.
@@ -99,6 +105,9 @@ type HierarchyData = {
   tree: TeamTreeEntry[];
   members: TeamMemberRecord[];
   allMembers: TeamMemberRecord[];
+  // undefined when the permission could not be read; the edit stays offered
+  // and the server has the final say.
+  canEditReportsTo: boolean | undefined;
 };
 
 const errorText = (error: unknown, fallback: string) =>
@@ -131,11 +140,16 @@ const TeamHierarchy = () => {
     let isCancelled = false;
     const client = new CoreApiClient();
 
+    setData(undefined);
+    setLoadErrorMessage(undefined);
+    setSaveErrorMessage(undefined);
+
     Promise.all([
       getTeamMembersIncludingSubTeams(client, teamId),
       fetchAllWorkspaceMembers(client),
+      fetchCanEditWorkspaceMembers(),
     ])
-      .then(([{ teams, members }, allMembers]) => {
+      .then(([{ teams, members }, allMembers, canEditReportsTo]) => {
         if (isCancelled) {
           return;
         }
@@ -146,6 +160,7 @@ const TeamHierarchy = () => {
           allMembers: [...allMembers].sort((left, right) =>
             formatMemberName(left).localeCompare(formatMemberName(right)),
           ),
+          canEditReportsTo,
         });
       })
       .catch((error: unknown) => {
@@ -186,16 +201,22 @@ const TeamHierarchy = () => {
 
     try {
       await updateReportsTo(new CoreApiClient(), member.id, reportsToId);
+
+      const withNewManager = (candidate: TeamMemberRecord) =>
+        candidate.id === member.id ? { ...candidate, reportsToId } : candidate;
+
       setData({
         ...data,
-        members: data.members.map((candidate) =>
-          candidate.id === member.id
-            ? { ...candidate, reportsToId }
-            : candidate,
-        ),
+        members: data.members.map(withNewManager),
+        allMembers: data.allMembers.map(withNewManager),
       });
     } catch (error) {
-      setSaveErrorMessage(errorText(error, 'Could not save the manager.'));
+      if (isPermissionDeniedError(error)) {
+        setData({ ...data, canEditReportsTo: false });
+        setSaveErrorMessage(WORKSPACE_MEMBERS_PERMISSION_MESSAGE);
+      } else {
+        setSaveErrorMessage(errorText(error, 'Could not save the manager.'));
+      }
     } finally {
       setSavingMemberId(undefined);
     }
@@ -211,6 +232,10 @@ const TeamHierarchy = () => {
       );
     }
   }
+
+  const memberNameById = new Map(
+    data.allMembers.map((member) => [member.id, formatMemberName(member)]),
+  );
 
   const teamNameById = new Map(
     data.tree.map((entry) => [entry.team.id, entry.team.name ?? 'Untitled']),
@@ -249,6 +274,9 @@ const TeamHierarchy = () => {
       <h3 style={styles.sectionTitle}>
         Members, including sub-teams ({data.members.length})
       </h3>
+      {data.canEditReportsTo === false && saveErrorMessage === undefined && (
+        <p style={styles.helper}>{WORKSPACE_MEMBERS_PERMISSION_MESSAGE}</p>
+      )}
       {saveErrorMessage !== undefined && (
         <p style={styles.error}>{saveErrorMessage}</p>
       )}
@@ -277,27 +305,43 @@ const TeamHierarchy = () => {
                     : ''}
                 </td>
                 <td style={styles.cell}>
-                  <select
-                    aria-label={`${formatMemberName(member)} reports to`}
-                    style={styles.select}
-                    value={member.reportsToId ?? ''}
-                    disabled={savingMemberId !== undefined}
-                    onChange={(event) =>
-                      void changeReportsTo(
-                        member,
-                        event.target.value === '' ? null : event.target.value,
-                      )
-                    }
-                  >
-                    <option value="">Nobody</option>
-                    {data.allMembers
-                      .filter((candidate) => candidate.id !== member.id)
-                      .map((candidate) => (
-                        <option key={candidate.id} value={candidate.id}>
-                          {formatMemberName(candidate)}
-                        </option>
-                      ))}
-                  </select>
+                  {data.canEditReportsTo === false ? (
+                    member.reportsToId !== null ? (
+                      (memberNameById.get(member.reportsToId) ?? '')
+                    ) : (
+                      ''
+                    )
+                  ) : (
+                    <select
+                      aria-label={`${formatMemberName(member)} reports to`}
+                      style={styles.select}
+                      value={member.reportsToId ?? ''}
+                      disabled={savingMemberId !== undefined}
+                      onChange={(event) =>
+                        void changeReportsTo(
+                          member,
+                          event.target.value === '' ? null : event.target.value,
+                        )
+                      }
+                    >
+                      <option value="">Nobody</option>
+                      {data.allMembers
+                        .filter(
+                          (candidate) =>
+                            candidate.id === member.reportsToId ||
+                            !wouldCreateReportingCycle(
+                              member.id,
+                              candidate.id,
+                              data.allMembers,
+                            ),
+                        )
+                        .map((candidate) => (
+                          <option key={candidate.id} value={candidate.id}>
+                            {formatMemberName(candidate)}
+                          </option>
+                        ))}
+                    </select>
+                  )}
                 </td>
               </tr>
             ))}
