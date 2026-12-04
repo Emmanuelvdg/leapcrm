@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   computeWeekRange,
+  countActivitiesThisWeek,
   isWithinWeekRange,
 } from 'src/utils/activity-week-range';
 
@@ -60,5 +61,36 @@ describe('isWithinWeekRange', () => {
     expect(isWithinWeekRange(null, weekRange)).toBe(false);
     expect(isWithinWeekRange('', weekRange)).toBe(false);
     expect(isWithinWeekRange('not a date', weekRange)).toBe(false);
+  });
+});
+
+describe('countActivitiesThisWeek', () => {
+  const weekRange = computeWeekRange(new Date(2026, 11, 3, 12));
+  const thisWeek = new Date(2026, 11, 1, 9).toISOString();
+  const lastWeek = new Date(2026, 10, 25, 9).toISOString();
+
+  it('counts exactly when the list is not full', () => {
+    expect(
+      countActivitiesThisWeek([thisWeek, thisWeek, lastWeek], weekRange, 50),
+    ).toEqual({ count: 2, mayHaveMore: false });
+  });
+
+  it('counts exactly when a full list already reaches last week', () => {
+    expect(countActivitiesThisWeek([thisWeek, lastWeek], weekRange, 2)).toEqual(
+      { count: 1, mayHaveMore: false },
+    );
+  });
+
+  it('flags a lower bound when a full list ends inside this week', () => {
+    expect(countActivitiesThisWeek([thisWeek, thisWeek], weekRange, 2)).toEqual(
+      { count: 2, mayHaveMore: true },
+    );
+  });
+
+  it('counts exactly when a full list ends with undated activities', () => {
+    expect(countActivitiesThisWeek([thisWeek, null], weekRange, 2)).toEqual({
+      count: 1,
+      mayHaveMore: false,
+    });
   });
 });

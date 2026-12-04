@@ -2,7 +2,10 @@ import { type CoreApiClient } from 'twenty-client-sdk/core';
 import { describe, expect, it } from 'vitest';
 
 import { type ActivityRecord } from 'src/utils/activity-record';
-import { fetchActivitiesForRecord } from 'src/utils/activity-records';
+import {
+  fetchActivitiesForRecord,
+  fetchCompanyPersonIds,
+} from 'src/utils/activity-records';
 
 type FilterCondition = { eq?: string; in?: string[] };
 
@@ -13,7 +16,7 @@ const activity = (
 ): ActivityRecord => ({
   id,
   name: id,
-  type: 'CALL',
+  activityType: 'CALL',
   outcome: null,
   occurredAt,
   createdAt: occurredAt,
@@ -148,5 +151,65 @@ describe('fetchActivitiesForRecord', () => {
     );
 
     expect(result.map((found) => found.id)).toEqual(['deal-meeting']);
+  });
+});
+
+describe('fetchCompanyPersonIds', () => {
+  it('follows the cursor until the last page', async () => {
+    const pages = [
+      { ids: ['person-1'], hasNextPage: true, endCursor: 'cursor-1' },
+      { ids: ['person-2'], hasNextPage: false, endCursor: 'cursor-2' },
+    ];
+    const afterCursors: (string | undefined)[] = [];
+    const query = async (request: {
+      people: { __args: { after?: string } };
+    }) => {
+      afterCursors.push(request.people.__args.after);
+      const page = pages[afterCursors.length - 1];
+
+      return {
+        people: {
+          edges: page.ids.map((id) => ({ node: { id } })),
+          pageInfo: {
+            hasNextPage: page.hasNextPage,
+            endCursor: page.endCursor,
+          },
+        },
+      };
+    };
+
+    const personIds = await fetchCompanyPersonIds(
+      { query } as unknown as CoreApiClient,
+      'acme',
+    );
+
+    expect(personIds).toEqual(['person-1', 'person-2']);
+    expect(afterCursors).toEqual([undefined, 'cursor-1']);
+  });
+
+  it('stops when a page claims more but has no end cursor', async () => {
+    let queryCount = 0;
+    const query = async () => {
+      queryCount += 1;
+
+      if (queryCount > 2) {
+        throw new Error('Kept paging without a cursor');
+      }
+
+      return {
+        people: {
+          edges: [{ node: { id: 'person-1' } }],
+          pageInfo: { hasNextPage: true, endCursor: null },
+        },
+      };
+    };
+
+    const personIds = await fetchCompanyPersonIds(
+      { query } as unknown as CoreApiClient,
+      'acme',
+    );
+
+    expect(personIds).toEqual(['person-1']);
+    expect(queryCount).toBe(1);
   });
 });

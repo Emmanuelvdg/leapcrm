@@ -1,9 +1,9 @@
 import { type ActivityRecord } from 'src/utils/activity-record';
 
+// Same order as the server's `occurredAt DescNullsLast`, so the merged list
+// keeps exactly the rows each truncated source query would rank first.
 const sortTime = (activity: ActivityRecord): number => {
-  const time = new Date(
-    activity.occurredAt ?? activity.createdAt ?? '',
-  ).getTime();
+  const time = new Date(activity.occurredAt ?? '').getTime();
 
   return Number.isNaN(time) ? Number.NEGATIVE_INFINITY : time;
 };

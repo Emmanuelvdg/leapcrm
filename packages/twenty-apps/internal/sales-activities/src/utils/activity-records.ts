@@ -25,7 +25,7 @@ const nodesOf = <TNode>(connection: Connection<TNode> | undefined): TNode[] =>
 const ACTIVITY_SELECTION = {
   id: true,
   name: true,
-  type: true,
+  activityType: true,
   outcome: true,
   occurredAt: true,
   createdAt: true,
@@ -79,8 +79,12 @@ export const fetchCompanyPersonIds = async (
     const connection = people as Connection<{ id: string }>;
 
     personIds.push(...nodesOf(connection).map((person) => person.id));
-    hasNextPage = connection?.pageInfo?.hasNextPage ?? false;
-    cursor = connection?.pageInfo?.endCursor ?? undefined;
+    const endCursor = connection?.pageInfo?.endCursor ?? null;
+
+    // Without a cursor the next request would return the first page again.
+    hasNextPage =
+      (connection?.pageInfo?.hasNextPage ?? false) && endCursor !== null;
+    cursor = endCursor ?? undefined;
   }
 
   return personIds;
@@ -91,17 +95,15 @@ export const fetchActivitiesForRecord = async (
   kind: ActivityTargetKind,
   recordId: string,
 ): Promise<ActivityRecord[]> => {
-  const ownActivities = fetchActivities(client, {
-    [TARGET_JOIN_COLUMN_BY_KIND[kind]]: { eq: recordId },
-  });
+  const ownFilter = { [TARGET_JOIN_COLUMN_BY_KIND[kind]]: { eq: recordId } };
 
   if (kind !== 'company') {
-    return ownActivities;
+    return fetchActivities(client, ownFilter);
   }
 
   const personIds = await fetchCompanyPersonIds(client, recordId);
   const activityLists = await Promise.all([
-    ownActivities,
+    fetchActivities(client, ownFilter),
     ...chunkIds(personIds, PERSON_ID_CHUNK_SIZE).map((personIdChunk) =>
       fetchActivities(client, { targetPersonId: { in: personIdChunk } }),
     ),

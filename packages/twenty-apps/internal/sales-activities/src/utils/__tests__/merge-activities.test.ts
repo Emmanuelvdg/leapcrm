@@ -10,7 +10,7 @@ const activity = (
 ): ActivityRecord => ({
   id,
   name: `Activity ${id}`,
-  type: 'CALL',
+  activityType: 'CALL',
   outcome: null,
   occurredAt,
   createdAt: '2026-01-01T00:00:00.000Z',
@@ -65,18 +65,18 @@ describe('mergeActivities', () => {
     );
   });
 
-  it('falls back to the creation time and puts undated activities last', () => {
+  it('ranks by occurred time only and puts activities without one last, like the server', () => {
     const activities = [
       activity('undated', null, { createdAt: null }),
       activity('created-only', null, {
-        createdAt: '2026-12-02T09:00:00.000Z',
+        createdAt: '2026-12-09T09:00:00.000Z',
       }),
       activity('dated', '2026-12-01T09:00:00.000Z'),
     ];
 
     expect(
       mergeActivities([activities], 10).map((merged) => merged.id),
-    ).toEqual(['created-only', 'dated', 'undated']);
+    ).toEqual(['dated', 'created-only', 'undated']);
   });
 });
 

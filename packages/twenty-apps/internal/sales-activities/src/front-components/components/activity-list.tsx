@@ -7,7 +7,10 @@ import {
   useUserId,
 } from 'twenty-sdk/front-component';
 
-import { SALES_ACTIVITY_OBJECT_NAME_SINGULAR } from 'src/constants/activity-settings';
+import {
+  ACTIVITY_LIST_LIMIT,
+  SALES_ACTIVITY_OBJECT_NAME_SINGULAR,
+} from 'src/constants/activity-settings';
 import { logActivity } from 'src/front-components/utils/log-activity';
 import {
   type ActivityRecord,
@@ -21,7 +24,7 @@ import {
 } from 'src/utils/activity-select-options';
 import {
   computeWeekRange,
-  isWithinWeekRange,
+  countActivitiesThisWeek,
 } from 'src/utils/activity-week-range';
 import {
   type ActivitySelectOptions,
@@ -252,9 +255,11 @@ export const ActivityList = ({ targetKind }: ActivityListProps) => {
 
   const weekRange = computeWeekRange(new Date());
   const activities = data?.activities ?? [];
-  const thisWeekCount = activities.filter((activity) =>
-    isWithinWeekRange(activity.occurredAt, weekRange),
-  ).length;
+  const thisWeek = countActivitiesThisWeek(
+    activities.map((activity) => activity.occurredAt),
+    weekRange,
+    ACTIVITY_LIST_LIMIT,
+  );
 
   return (
     <div style={styles.container}>
@@ -262,7 +267,7 @@ export const ActivityList = ({ targetKind }: ActivityListProps) => {
         <p style={styles.summary}>
           {data === undefined
             ? 'Loading…'
-            : `${activities.length} recent, ${thisWeekCount} this week`}
+            : `${activities.length} recent, ${thisWeek.count}${thisWeek.mayHaveMore ? '+' : ''} this week`}
         </p>
         <div style={styles.actions}>
           <button
@@ -299,7 +304,7 @@ export const ActivityList = ({ targetKind }: ActivityListProps) => {
         <ul style={styles.list}>
           {activities.map((activity) => {
             const typeLabel = findOptionLabel(
-              activity.type,
+              activity.activityType,
               data.options.types,
             );
             const outcomeLabel = findOptionLabel(

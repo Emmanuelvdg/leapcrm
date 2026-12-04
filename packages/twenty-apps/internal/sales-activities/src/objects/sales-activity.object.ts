@@ -50,7 +50,7 @@ export default defineObject({
     {
       universalIdentifier: SALES_ACTIVITY_TYPE_FIELD_UNIVERSAL_IDENTIFIER,
       type: FieldType.SELECT,
-      name: 'type',
+      name: 'activityType',
       label: 'Type',
       description: 'What kind of activity this was.',
       icon: 'IconCategory',

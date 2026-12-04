@@ -49,3 +49,34 @@ export const isWithinWeekRange = (
     time < weekRange.end.getTime()
   );
 };
+
+export type WeekActivityCount = {
+  count: number;
+  mayHaveMore: boolean;
+};
+
+// The list holds the newest `limit` activities by occurred time with undated
+// ones last. When it is full and its last row is dated this week, rows past
+// the cut-off can be this week too, so the count is only a lower bound.
+export const countActivitiesThisWeek = (
+  occurredAts: (string | null)[],
+  weekRange: WeekRange,
+  limit: number,
+): WeekActivityCount => {
+  const count = occurredAts.filter((occurredAt) =>
+    isWithinWeekRange(occurredAt, weekRange),
+  ).length;
+  const lastOccurredAt = occurredAts[occurredAts.length - 1] ?? null;
+  const lastTime =
+    lastOccurredAt === null || lastOccurredAt === ''
+      ? Number.NaN
+      : new Date(lastOccurredAt).getTime();
+
+  return {
+    count,
+    mayHaveMore:
+      occurredAts.length >= limit &&
+      !Number.isNaN(lastTime) &&
+      lastTime >= weekRange.start.getTime(),
+  };
+};

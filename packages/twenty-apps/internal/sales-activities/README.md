@@ -12,7 +12,7 @@
 - Sidebar folder **Sales activities** with two views:
   - **My activities**: your activities, newest first.
   - **This week by rep**: everyone's activities this week, sorted by owner, then newest first.
-- **Activity type list for integrations**: `GET /s/activity-types` (signed-in API key or user token) returns the current types and outcomes in display order, as `{ types: [{ value, label, color, position }], outcomes: [...] }`. The same lists are on the metadata API as the options of the `type` and `outcome` fields of `salesActivity`.
+- **Activity type list for integrations**: `GET /s/activity-types` (signed-in API key or user token) returns the current types and outcomes in display order, as `{ types: [{ value, label, color, position }], outcomes: [...] }`. The same lists are on the metadata API as the options of the `activityType` and `outcome` fields of `salesActivity`.
 
 ## Managing types and outcomes
 

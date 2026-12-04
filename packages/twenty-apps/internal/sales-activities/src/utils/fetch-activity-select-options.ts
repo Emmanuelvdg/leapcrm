@@ -57,5 +57,5 @@ export const fetchActivitySelectOptions =
         activityFields.find((field) => field.name === fieldName)?.options,
       );
 
-    return { types: optionsOf('type'), outcomes: optionsOf('outcome') };
+    return { types: optionsOf('activityType'), outcomes: optionsOf('outcome') };
   };

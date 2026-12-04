@@ -5,7 +5,7 @@ type MemberName = { firstName: string | null; lastName: string | null } | null;
 export type ActivityRecord = {
   id: string;
   name: string | null;
-  type: string | null;
+  activityType: string | null;
   outcome: string | null;
   occurredAt: string | null;
   createdAt: string | null;
