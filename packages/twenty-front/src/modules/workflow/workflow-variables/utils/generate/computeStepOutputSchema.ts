@@ -249,6 +249,23 @@ export const computeStepOutputSchema = ({
       };
     }
 
+    case 'SEND_NOTIFICATION': {
+      return {
+        notificationIds: {
+          isLeaf: true,
+          type: 'array',
+          label: 'Notification IDs',
+          value: 'Returns an array of notification ids',
+        },
+        recipientWorkspaceMemberIds: {
+          isLeaf: true,
+          type: 'array',
+          label: 'Recipient workspace member IDs',
+          value: 'Returns an array of workspace member ids',
+        },
+      };
+    }
+
     case 'DRAFT_EMAIL': {
       return {
         success: {

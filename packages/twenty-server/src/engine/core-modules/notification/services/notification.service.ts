@@ -80,19 +80,16 @@ export class NotificationService {
       return [];
     }
 
-    const notifications: NotificationEntity[] = [];
-
-    for (const recipient of recipients) {
-      notifications.push(
-        await this.notificationRepository.insertAndReturnOne(workspaceId, {
-          recipientWorkspaceMemberId: recipient.id,
-          title: trimmedTitle,
-          body: normalizedBody,
-          link: normalizedLink,
-          source: source ?? null,
-        }),
-      );
-    }
+    const notifications = await this.notificationRepository.insertAndReturnMany(
+      workspaceId,
+      recipients.map((recipient) => ({
+        recipientWorkspaceMemberId: recipient.id,
+        title: trimmedTitle,
+        body: normalizedBody,
+        link: normalizedLink,
+        source: source ?? null,
+      })),
+    );
 
     if (shouldSendEmail) {
       await this.sendNotificationEmails({
@@ -266,8 +263,17 @@ export class NotificationService {
       return null;
     }
 
-    return this.workspaceDomainsService
-      .buildWorkspaceURL({ workspace, pathname: link })
-      .toString();
+    const workspaceUrl = this.workspaceDomainsService.buildWorkspaceURL({
+      workspace,
+    });
+
+    // Passing the whole link as a pathname would percent-encode its ? and #.
+    const parsedLink = new URL(link, workspaceUrl);
+
+    workspaceUrl.pathname = parsedLink.pathname;
+    workspaceUrl.search = parsedLink.search;
+    workspaceUrl.hash = parsedLink.hash;
+
+    return workspaceUrl.toString();
   }
 }

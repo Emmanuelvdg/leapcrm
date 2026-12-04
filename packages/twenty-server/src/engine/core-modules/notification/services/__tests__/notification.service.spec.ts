@@ -26,7 +26,7 @@ describe('NotificationService', () => {
   let notificationRepository: jest.Mocked<
     Pick<
       WorkspaceScopedRepository<NotificationEntity>,
-      'insertAndReturnOne' | 'find' | 'count' | 'update'
+      'insertAndReturnMany' | 'find' | 'count' | 'update'
     >
   >;
   let workspaceMemberFind: jest.Mock;
@@ -35,10 +35,12 @@ describe('NotificationService', () => {
 
   beforeEach(() => {
     notificationRepository = {
-      insertAndReturnOne: jest.fn(async (_workspaceId, entity) => ({
-        id: `notification-for-${entity.recipientWorkspaceMemberId}`,
-        ...entity,
-      })) as never,
+      insertAndReturnMany: jest.fn(async (_workspaceId, entities) =>
+        entities.map((entity: { recipientWorkspaceMemberId: string }) => ({
+          id: `notification-for-${entity.recipientWorkspaceMemberId}`,
+          ...entity,
+        })),
+      ) as never,
       find: jest.fn().mockResolvedValue([]),
       count: jest.fn().mockResolvedValue(3),
       update: jest.fn().mockResolvedValue({ affected: 2 }),
@@ -62,9 +64,7 @@ describe('NotificationService', () => {
     };
 
     const workspaceDomainsService = {
-      buildWorkspaceURL: jest.fn(
-        ({ pathname }) => new URL(`https://acme.clicksy.test${pathname}`),
-      ),
+      buildWorkspaceURL: jest.fn(() => new URL('https://acme.clicksy.test/')),
     };
 
     const twentyConfigService = {
@@ -95,18 +95,20 @@ describe('NotificationService', () => {
       });
 
       expect(notifications).toHaveLength(1);
-      expect(notificationRepository.insertAndReturnOne).toHaveBeenCalledTimes(
+      expect(notificationRepository.insertAndReturnMany).toHaveBeenCalledTimes(
         1,
       );
-      expect(notificationRepository.insertAndReturnOne).toHaveBeenCalledWith(
+      expect(notificationRepository.insertAndReturnMany).toHaveBeenCalledWith(
         WORKSPACE_ID,
-        {
-          recipientWorkspaceMemberId: ALICE_ID,
-          title: 'New lead assigned',
-          body: 'Priya from Acme',
-          link: '/object/person/123',
-          source: 'Workflow',
-        },
+        [
+          {
+            recipientWorkspaceMemberId: ALICE_ID,
+            title: 'New lead assigned',
+            body: 'Priya from Acme',
+            link: '/object/person/123',
+            source: 'Workflow',
+          },
+        ],
       );
       expect(emailService.send).not.toHaveBeenCalled();
     });
@@ -120,7 +122,7 @@ describe('NotificationService', () => {
 
       expect(notifications).toEqual([]);
       expect(workspaceMemberFind).not.toHaveBeenCalled();
-      expect(notificationRepository.insertAndReturnOne).not.toHaveBeenCalled();
+      expect(notificationRepository.insertAndReturnMany).not.toHaveBeenCalled();
     });
 
     it('rejects an empty title', async () => {
@@ -154,9 +156,12 @@ describe('NotificationService', () => {
         shouldSendEmail: true,
       });
 
-      expect(notificationRepository.insertAndReturnOne).toHaveBeenCalledTimes(
-        2,
+      expect(notificationRepository.insertAndReturnMany).toHaveBeenCalledTimes(
+        1,
       );
+      expect(
+        notificationRepository.insertAndReturnMany.mock.calls[0][1],
+      ).toHaveLength(2);
       expect(emailService.send).toHaveBeenCalledTimes(1);
       expect(emailService.send).toHaveBeenCalledWith({
         to: 'alice@example.com',
@@ -164,6 +169,28 @@ describe('NotificationService', () => {
         subject: 'Deal at risk',
         text: 'Acme renewal\n\nhttps://acme.clicksy.test/object/opportunity/42',
       });
+    });
+  });
+
+  describe('email links', () => {
+    const sendWithLink = async (link: string) => {
+      await service.createNotifications({
+        workspaceId: WORKSPACE_ID,
+        recipientWorkspaceMemberIds: [ALICE_ID],
+        title: 'Deal at risk',
+        link,
+        shouldSendEmail: true,
+      });
+
+      return emailService.send.mock.calls[0][0].text;
+    };
+
+    it('keeps the query string and hash of an in-app link', async () => {
+      await expect(
+        sendWithLink('/objects/people?viewId=view-1#section'),
+      ).resolves.toBe(
+        'https://acme.clicksy.test/objects/people?viewId=view-1#section',
+      );
     });
   });
 

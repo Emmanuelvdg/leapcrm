@@ -4,7 +4,10 @@ import { NotificationExceptionCode } from 'src/engine/core-modules/notification/
 import { NotificationException } from 'src/engine/core-modules/notification/notification.exception';
 import { type NotificationService } from 'src/engine/core-modules/notification/services/notification.service';
 import { type UserRoleService } from 'src/engine/metadata-modules/user-role/user-role.service';
-import { WorkflowStepExecutorException } from 'src/modules/workflow/workflow-executor/exceptions/workflow-step-executor.exception';
+import {
+  WorkflowStepExecutorException,
+  WorkflowStepExecutorExceptionCode,
+} from 'src/modules/workflow/workflow-executor/exceptions/workflow-step-executor.exception';
 import {
   SendNotificationWorkflowAction,
   WORKFLOW_NOTIFICATION_SOURCE,
@@ -14,6 +17,10 @@ import { type WorkflowAction } from 'src/modules/workflow/workflow-executor/work
 
 const WORKSPACE_ID = 'workspace-1';
 const STEP_ID = 'step-1';
+const MEMBER_A_ID = '0f6a3c8e-2b1d-4c5e-9a7f-1e2d3c4b5a61';
+const MEMBER_B_ID = '1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c82';
+const OWNER_ID = '2b3c4d5e-6f7a-4b2c-9d3e-4f5a6b7c8d93';
+const ROLE_ID = '3c4d5e6f-7a8b-4c3d-ae4f-5a6b7c8d9ea4';
 
 const buildStep = (
   input: Partial<WorkflowSendNotificationActionInput>,
@@ -71,7 +78,7 @@ describe('SendNotificationWorkflowAction', () => {
     userRoleService = {
       getWorkspaceMembersAssignedToRole: jest
         .fn()
-        .mockResolvedValue([{ id: 'member-a' }, { id: 'member-b' }]),
+        .mockResolvedValue([{ id: MEMBER_A_ID }, { id: MEMBER_B_ID }]),
     };
     action = new SendNotificationWorkflowAction(
       notificationService as unknown as NotificationService,
@@ -83,7 +90,7 @@ describe('SendNotificationWorkflowAction', () => {
     const output = await execute(
       {
         recipientType: 'MEMBER',
-        workspaceMemberIds: ['member-a'],
+        workspaceMemberIds: [MEMBER_A_ID],
         title: 'New lead {{trigger.name}}',
         body: 'Call them today',
         link: '/object/person/{{trigger.id}}',
@@ -94,7 +101,7 @@ describe('SendNotificationWorkflowAction', () => {
 
     expect(notificationService.createNotifications).toHaveBeenCalledWith({
       workspaceId: WORKSPACE_ID,
-      recipientWorkspaceMemberIds: ['member-a'],
+      recipientWorkspaceMemberIds: [MEMBER_A_ID],
       title: 'New lead Priya',
       body: 'Call them today',
       link: '/object/person/person-1',
@@ -103,21 +110,21 @@ describe('SendNotificationWorkflowAction', () => {
     });
     expect(output).toEqual({
       result: {
-        notificationIds: ['notification-member-a'],
-        recipientWorkspaceMemberIds: ['member-a'],
+        notificationIds: [`notification-${MEMBER_A_ID}`],
+        recipientWorkspaceMemberIds: [MEMBER_A_ID],
       },
     });
   });
 
   it('notifies every member that has the selected role', async () => {
-    await execute({ recipientType: 'ROLE', roleId: 'role-sales' });
+    await execute({ recipientType: 'ROLE', roleId: ROLE_ID });
 
     expect(
       userRoleService.getWorkspaceMembersAssignedToRole,
-    ).toHaveBeenCalledWith('role-sales', WORKSPACE_ID);
+    ).toHaveBeenCalledWith(ROLE_ID, WORKSPACE_ID);
     expect(notificationService.createNotifications).toHaveBeenCalledWith(
       expect.objectContaining({
-        recipientWorkspaceMemberIds: ['member-a', 'member-b'],
+        recipientWorkspaceMemberIds: [MEMBER_A_ID, MEMBER_B_ID],
       }),
     );
   });
@@ -134,14 +141,58 @@ describe('SendNotificationWorkflowAction', () => {
         recipientType: 'RECORD_OWNER',
         recordOwnerWorkspaceMemberId: '{{trigger.ownerId}}',
       },
-      { trigger: { ownerId: 'member-owner' } },
+      { trigger: { ownerId: OWNER_ID } },
     );
 
     expect(notificationService.createNotifications).toHaveBeenCalledWith(
       expect.objectContaining({
-        recipientWorkspaceMemberIds: ['member-owner'],
+        recipientWorkspaceMemberIds: [OWNER_ID],
       }),
     );
+  });
+
+  it('notifies the owner when the variable resolves to the owner record', async () => {
+    await execute(
+      {
+        recipientType: 'RECORD_OWNER',
+        recordOwnerWorkspaceMemberId: '{{trigger.owner}}',
+      },
+      { trigger: { owner: { id: OWNER_ID, name: 'Asha' } } },
+    );
+
+    expect(notificationService.createNotifications).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientWorkspaceMemberIds: [OWNER_ID],
+      }),
+    );
+  });
+
+  it('names a record owner that is not a valid id', async () => {
+    await expect(
+      execute(
+        {
+          recipientType: 'RECORD_OWNER',
+          recordOwnerWorkspaceMemberId: '{{trigger.ownerName}}',
+        },
+        { trigger: { ownerName: 'Asha' } },
+      ),
+    ).rejects.toThrow(
+      new WorkflowStepExecutorException(
+        'Record owner id "Asha" is not a valid id',
+        WorkflowStepExecutorExceptionCode.INVALID_STEP_INPUT,
+      ),
+    );
+    expect(notificationService.createNotifications).not.toHaveBeenCalled();
+  });
+
+  it('names a selected member that is not a valid id', async () => {
+    await expect(
+      execute({
+        recipientType: 'MEMBER',
+        workspaceMemberIds: [MEMBER_A_ID, 'not-an-id'],
+      }),
+    ).rejects.toThrow('Workspace member id "not-an-id" is not a valid id');
+    expect(notificationService.createNotifications).not.toHaveBeenCalled();
   });
 
   it('sends nothing when the triggering record has no owner', async () => {
@@ -171,7 +222,7 @@ describe('SendNotificationWorkflowAction', () => {
     );
 
     await expect(
-      execute({ workspaceMemberIds: ['member-a'], title: '' }),
+      execute({ workspaceMemberIds: [MEMBER_A_ID], title: '' }),
     ).rejects.toBeInstanceOf(WorkflowStepExecutorException);
   });
 });

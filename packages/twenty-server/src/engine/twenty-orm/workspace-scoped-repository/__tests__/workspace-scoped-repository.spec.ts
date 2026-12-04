@@ -72,6 +72,10 @@ describe('WorkspaceScopedRepository', () => {
         'insertAndReturnOne',
         () => scoped.insertAndReturnOne(undefined as never, {}),
       ],
+      [
+        'insertAndReturnMany',
+        () => scoped.insertAndReturnMany(undefined as never, [{}]),
+      ],
       ['maximum', () => scoped.maximum(undefined as never, 'id')],
     ];
 
@@ -484,6 +488,44 @@ describe('WorkspaceScopedRepository', () => {
         id: 'a',
         workspaceId: WORKSPACE_ID,
       });
+    });
+  });
+
+  describe('insertAndReturnMany', () => {
+    it('inserts every row in one statement stamped with workspaceId', async () => {
+      const persistedRows = [
+        { id: 'a', status: 'queued', workspaceId: WORKSPACE_ID },
+        { id: 'b', status: 'queued', workspaceId: WORKSPACE_ID },
+      ];
+      const builder = {
+        insert: jest.fn().mockReturnThis(),
+        values: jest.fn().mockReturnThis(),
+        returning: jest.fn().mockReturnThis(),
+        execute: jest.fn().mockResolvedValue({ raw: persistedRows }),
+      };
+
+      (repository.createQueryBuilder as jest.Mock).mockReturnValue(builder);
+      (repository.create as jest.Mock).mockImplementation((row) => row);
+
+      const result = await scoped.insertAndReturnMany(WORKSPACE_ID, [
+        { id: 'a', status: 'queued', workspaceId: OTHER_WORKSPACE_ID },
+        { id: 'b', status: 'queued' },
+      ]);
+
+      expect(builder.execute).toHaveBeenCalledTimes(1);
+      expect(builder.values).toHaveBeenCalledWith([
+        { id: 'a', status: 'queued', workspaceId: WORKSPACE_ID },
+        { id: 'b', status: 'queued', workspaceId: WORKSPACE_ID },
+      ]);
+      expect(builder.returning).toHaveBeenCalledWith('*');
+      expect(result).toEqual(persistedRows);
+    });
+
+    it('does not query for an empty list', async () => {
+      await expect(
+        scoped.insertAndReturnMany(WORKSPACE_ID, []),
+      ).resolves.toEqual([]);
+      expect(repository.createQueryBuilder).not.toHaveBeenCalled();
     });
   });
 

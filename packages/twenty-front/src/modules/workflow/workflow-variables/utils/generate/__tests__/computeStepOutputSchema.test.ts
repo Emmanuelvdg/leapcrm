@@ -460,6 +460,30 @@ describe('computeStepOutputSchema', () => {
     });
   });
 
+  describe('SEND_NOTIFICATION step', () => {
+    it('should return the created notification and recipient ids', () => {
+      const result = computeStepOutputSchema({
+        step: { type: 'SEND_NOTIFICATION', settings: {} } as any,
+        objectMetadataItems: [],
+      });
+
+      expect(result).toEqual({
+        notificationIds: {
+          isLeaf: true,
+          type: 'array',
+          label: 'Notification IDs',
+          value: 'Returns an array of notification ids',
+        },
+        recipientWorkspaceMemberIds: {
+          isLeaf: true,
+          type: 'array',
+          label: 'Recipient workspace member IDs',
+          value: 'Returns an array of workspace member ids',
+        },
+      });
+    });
+  });
+
   describe('DRAFT_EMAIL step', () => {
     it('should return success boolean schema', () => {
       const result = computeStepOutputSchema({

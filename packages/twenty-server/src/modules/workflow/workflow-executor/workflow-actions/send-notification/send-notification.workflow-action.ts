@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 
 import { isNonEmptyString } from '@sniptt/guards';
-import { assertUnreachable, resolveInput } from 'twenty-shared/utils';
+import {
+  assertUnreachable,
+  isDefined,
+  isValidUuid,
+  resolveInput,
+} from 'twenty-shared/utils';
 
 import { type WorkflowAction } from 'src/modules/workflow/workflow-executor/interfaces/workflow-action.interface';
 
@@ -19,6 +24,46 @@ import { isWorkflowSendNotificationAction } from 'src/modules/workflow/workflow-
 import { type WorkflowSendNotificationActionInput } from 'src/modules/workflow/workflow-executor/workflow-actions/send-notification/types/workflow-send-notification-action-input.type';
 
 export const WORKFLOW_NOTIFICATION_SOURCE = 'Workflow';
+
+// Variables are resolved at run time, so a reference to a relation such as
+// {{trigger.owner}} yields the related record instead of an id.
+type ResolvedSendNotificationActionInput = Omit<
+  WorkflowSendNotificationActionInput,
+  'workspaceMemberIds' | 'recordOwnerWorkspaceMemberId'
+> & {
+  workspaceMemberIds?: unknown[];
+  recordOwnerWorkspaceMemberId?: unknown;
+};
+
+const toWorkspaceMemberId = (value: unknown): string | undefined => {
+  if (typeof value === 'string') {
+    return value.trim();
+  }
+
+  if (
+    isDefined(value) &&
+    typeof value === 'object' &&
+    'id' in value &&
+    typeof value.id === 'string'
+  ) {
+    return value.id.trim();
+  }
+
+  return undefined;
+};
+
+// Ids reach a uuid column, where anything else fails as a raw database error
+// that does not tell the workflow author which value was wrong.
+const assertValidUuid = (value: string, label: string): string => {
+  if (!isValidUuid(value)) {
+    throw new WorkflowStepExecutorException(
+      `${label} id "${value}" is not a valid id`,
+      WorkflowStepExecutorExceptionCode.INVALID_STEP_INPUT,
+    );
+  }
+
+  return value;
+};
 
 @Injectable()
 export class SendNotificationWorkflowAction implements WorkflowAction {
@@ -45,7 +90,7 @@ export class SendNotificationWorkflowAction implements WorkflowAction {
     const input = resolveInput(
       step.settings.input,
       context,
-    ) as WorkflowSendNotificationActionInput;
+    ) as ResolvedSendNotificationActionInput;
 
     const recipientWorkspaceMemberIds = await this.resolveRecipientIds({
       input,
@@ -87,12 +132,17 @@ export class SendNotificationWorkflowAction implements WorkflowAction {
     input,
     workspaceId,
   }: {
-    input: WorkflowSendNotificationActionInput;
+    input: ResolvedSendNotificationActionInput;
     workspaceId: string;
   }): Promise<string[]> {
     switch (input.recipientType) {
       case 'MEMBER':
-        return (input.workspaceMemberIds ?? []).filter(isNonEmptyString);
+        return (input.workspaceMemberIds ?? [])
+          .map(toWorkspaceMemberId)
+          .filter(isNonEmptyString)
+          .map((workspaceMemberId) =>
+            assertValidUuid(workspaceMemberId, 'Workspace member'),
+          );
       case 'ROLE': {
         if (!isNonEmptyString(input.roleId)) {
           throw new WorkflowStepExecutorException(
@@ -100,6 +150,8 @@ export class SendNotificationWorkflowAction implements WorkflowAction {
             WorkflowStepExecutorExceptionCode.INVALID_STEP_INPUT,
           );
         }
+
+        assertValidUuid(input.roleId, 'Role');
 
         const workspaceMembers =
           await this.userRoleService.getWorkspaceMembersAssignedToRole(
@@ -111,10 +163,15 @@ export class SendNotificationWorkflowAction implements WorkflowAction {
       }
       // An unassigned record is a normal case, so an empty owner sends nothing
       // instead of failing the run.
-      case 'RECORD_OWNER':
-        return isNonEmptyString(input.recordOwnerWorkspaceMemberId)
-          ? [input.recordOwnerWorkspaceMemberId]
+      case 'RECORD_OWNER': {
+        const recordOwnerWorkspaceMemberId = toWorkspaceMemberId(
+          input.recordOwnerWorkspaceMemberId,
+        );
+
+        return isNonEmptyString(recordOwnerWorkspaceMemberId)
+          ? [assertValidUuid(recordOwnerWorkspaceMemberId, 'Record owner')]
           : [];
+      }
       default:
         return assertUnreachable(
           input.recipientType,

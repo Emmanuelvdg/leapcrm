@@ -226,6 +226,34 @@ export class WorkspaceScopedRepository<T extends WorkspaceScopedEntity> {
     return this.repository.create(persistedRow);
   }
 
+  // One INSERT statement, so either every row is persisted or none is.
+  async insertAndReturnMany(
+    workspaceId: string,
+    entities: QueryDeepPartialEntity<T>[],
+  ): Promise<T[]> {
+    this.assertWorkspaceId(workspaceId);
+
+    if (entities.length === 0) {
+      return [];
+    }
+
+    const { raw } = await this.repository
+      .createQueryBuilder()
+      .insert()
+      .values(
+        this.stampWorkspaceIdOnEntities(
+          workspaceId,
+          entities,
+        ) as QueryDeepPartialEntity<T>[],
+      )
+      .returning('*')
+      .execute();
+
+    return (raw as DeepPartial<T>[]).map((persistedRow) =>
+      this.repository.create(persistedRow),
+    );
+  }
+
   async upsert(
     workspaceId: string,
     entity: QueryDeepPartialEntity<T> | QueryDeepPartialEntity<T>[],
