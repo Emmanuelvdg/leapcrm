@@ -19,15 +19,17 @@ import { AddInAppCallRecordingCommand } from 'src/database/commands/upgrade-vers
 import { AddCallRecordingSummaryTabCommand } from 'src/database/commands/upgrade-version-command/2-33/2-33-workspace-command-1795318633924-add-call-recording-summary-tab.command';
 import { RebrandToYourJugaadCommand } from 'src/database/commands/upgrade-version-command/2-33/2-33-workspace-command-1795397164952-rebrand-to-your-jugaad.command';
 import { RebrandToClicksyCommand } from 'src/database/commands/upgrade-version-command/2-33/2-33-workspace-command-1795908616270-rebrand-to-clicksy.command';
+import { MoveAppRecordPageFieldsToGeneralCommand } from 'src/database/commands/upgrade-version-command/2-33/2-33-workspace-command-1796373061302-move-app-record-page-fields-to-general.command';
 import { ApplicationModule } from 'src/engine/core-modules/application/application.module';
 import { FieldMetadataEntity } from 'src/engine/metadata-modules/field-metadata/field-metadata.entity';
+import { ViewFieldEntity } from 'src/engine/metadata-modules/view-field/entities/view-field.entity';
 import { WorkspaceCacheModule } from 'src/engine/workspace-cache/workspace-cache.module';
 import { WorkspaceMigrationRunnerModule } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/workspace-migration-runner.module';
 import { WorkspaceMigrationModule } from 'src/engine/workspace-manager/workspace-migration/workspace-migration.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([FieldMetadataEntity]),
+    TypeOrmModule.forFeature([FieldMetadataEntity, ViewFieldEntity]),
     ApplicationModule,
     WorkspaceCacheModule,
     WorkspaceIteratorModule,
@@ -52,6 +54,7 @@ import { WorkspaceMigrationModule } from 'src/engine/workspace-manager/workspace
     AddCallRecordingSummaryTabCommand,
     RebrandToYourJugaadCommand,
     RebrandToClicksyCommand,
+    MoveAppRecordPageFieldsToGeneralCommand,
   ],
 })
 export class V2_33_UpgradeVersionCommandModule {}

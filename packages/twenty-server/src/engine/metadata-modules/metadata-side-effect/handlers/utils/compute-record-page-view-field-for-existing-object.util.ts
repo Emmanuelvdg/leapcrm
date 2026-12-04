@@ -1,14 +1,20 @@
-import { getSystemViewFieldUniversalIdentifier } from 'twenty-shared/application';
+import {
+  getSystemViewFieldGroupUniversalIdentifier,
+  getSystemViewFieldUniversalIdentifier,
+} from 'twenty-shared/application';
 import { isDefined } from 'twenty-shared/utils';
 
 import { type AllFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/all-flat-entity-maps.type';
 import { DEFAULT_VIEW_FIELD_SIZE } from 'src/engine/metadata-modules/flat-view-field/constants/default-view-field-size.constant';
+import { shouldPlaceFieldInRecordPageGeneralGroup } from 'src/engine/metadata-modules/metadata-side-effect/handlers/utils/should-place-field-in-record-page-general-group.util';
 import { WidgetConfigurationType } from 'src/engine/metadata-modules/page-layout-widget/enums/widget-configuration-type.type';
+import { RECORD_PAGE_VIEW_FIELD_GROUP_NAMES } from 'src/engine/metadata-modules/view-field-group/constants/record-page-view-field-group-names.constant';
 import { type UniversalFlatFieldMetadata } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-field-metadata.type';
 import { type UniversalFlatViewField } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-view-field.type';
 
 export const computeRecordPageViewFieldForExistingObject = ({
   sourceFlatFieldMetadata,
+  objectMetadataApplicationUniversalIdentifier,
   recordPageViewUniversalIdentifier,
   flatViewMaps,
   flatViewFieldMaps,
@@ -16,6 +22,7 @@ export const computeRecordPageViewFieldForExistingObject = ({
   flatPageLayoutWidgetMaps,
 }: {
   sourceFlatFieldMetadata: UniversalFlatFieldMetadata;
+  objectMetadataApplicationUniversalIdentifier: string;
   recordPageViewUniversalIdentifier: string;
 } & Pick<
   AllFlatEntityMaps,
@@ -81,8 +88,26 @@ export const computeRecordPageViewFieldForExistingObject = ({
         )
       : undefined;
 
-  const targetSystemViewFieldGroupUniversalIdentifier =
-    lastFlatViewFieldGroup?.universalIdentifier ?? null;
+  const generalViewFieldGroupUniversalIdentifier =
+    getSystemViewFieldGroupUniversalIdentifier({
+      objectMetadataApplicationUniversalIdentifier,
+      viewUniversalIdentifier: recordPageViewUniversalIdentifier,
+      name: RECORD_PAGE_VIEW_FIELD_GROUP_NAMES.GENERAL,
+    });
+
+  const generalFlatViewFieldGroup = shouldPlaceFieldInRecordPageGeneralGroup(
+    sourceFlatFieldMetadata,
+  )
+    ? activeFlatViewFieldGroups.find(
+        (group) =>
+          group.universalIdentifier ===
+          generalViewFieldGroupUniversalIdentifier,
+      )
+    : undefined;
+
+  const targetViewFieldGroupUniversalIdentifier =
+    (generalFlatViewFieldGroup ?? lastFlatViewFieldGroup)
+      ?.universalIdentifier ?? null;
 
   const existingActivePositions =
     recordPageFlatView.viewFieldUniversalIdentifiers
@@ -96,7 +121,7 @@ export const computeRecordPageViewFieldForExistingObject = ({
           flatViewField.isActive &&
           !isDefined(flatViewField.deletedAt) &&
           flatViewField.viewFieldGroupUniversalIdentifier ===
-            targetSystemViewFieldGroupUniversalIdentifier,
+            targetViewFieldGroupUniversalIdentifier,
       )
       .map((flatViewField) => flatViewField.position);
 
@@ -122,8 +147,7 @@ export const computeRecordPageViewFieldForExistingObject = ({
     fieldMetadataUniversalIdentifier:
       sourceFlatFieldMetadata.universalIdentifier,
     viewUniversalIdentifier: recordPageViewUniversalIdentifier,
-    viewFieldGroupUniversalIdentifier:
-      targetSystemViewFieldGroupUniversalIdentifier,
+    viewFieldGroupUniversalIdentifier: targetViewFieldGroupUniversalIdentifier,
     isVisible: newFieldDefaultVisibility,
     size: DEFAULT_VIEW_FIELD_SIZE,
     position,
