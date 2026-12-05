@@ -7,6 +7,7 @@ import {
   fetchTaskTargetIdsForTask,
   recomputeTaskRollupsForIds,
 } from 'src/utils/recompute-task-rollups';
+import { computeDeadlineAt } from 'src/utils/time-budget';
 
 type TaskSnapshot = { id?: string | null };
 
@@ -18,6 +19,8 @@ type TaskEvent = DatabaseEventPayload<{
     updatedFields?: string[];
   };
 }>;
+
+const TIMEOUT_SECONDS = 60;
 
 const ROLLUP_TASK_FIELDS = ['status', 'dueAt', 'deletedAt'];
 
@@ -40,15 +43,17 @@ const handler = async (event: TaskEvent): Promise<object> => {
   }
 
   const client = new CoreApiClient();
-  const ids = await fetchTaskTargetIdsForTask({ client, taskId });
+  const deadlineAt = computeDeadlineAt({ timeoutSeconds: TIMEOUT_SECONDS });
+  const ids = await fetchTaskTargetIdsForTask({ client, taskId, deadlineAt });
 
   return {
     ...ids,
-    updatedCount: await recomputeTaskRollupsForIds({
+    ...(await recomputeTaskRollupsForIds({
       client,
       ids,
       now: new Date(),
-    }),
+      deadlineAt,
+    })),
   };
 };
 
@@ -59,7 +64,7 @@ export default defineLogicFunction({
   name: 'on-task-changed',
   description:
     'Recounts open and overdue tasks on the people and companies linked to a task when it is created, completed, rescheduled, deleted or restored.',
-  timeoutSeconds: 60,
+  timeoutSeconds: TIMEOUT_SECONDS,
   databaseEventTriggerSettings: {
     eventName: 'task.*',
   },

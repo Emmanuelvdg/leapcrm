@@ -89,13 +89,13 @@ export const isSameFollowUpRollup = (
 
 export const computeFirstResponseMinutes = ({
   createdAt,
-  lastOutboundAt,
+  firstOutboundAt,
 }: {
   createdAt: string | null | undefined;
-  lastOutboundAt: string | null | undefined;
+  firstOutboundAt: string | null | undefined;
 }): number | null => {
   const created = parseDate(createdAt);
-  const outbound = parseDate(lastOutboundAt);
+  const outbound = parseDate(firstOutboundAt);
 
   if (!created || !outbound) {
     return null;

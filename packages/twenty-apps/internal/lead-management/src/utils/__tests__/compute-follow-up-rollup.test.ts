@@ -147,7 +147,7 @@ describe('computeFirstResponseMinutes', () => {
     expect(
       computeFirstResponseMinutes({
         createdAt: '2026-12-04T10:00:00.000Z',
-        lastOutboundAt: '2026-12-04T11:30:20.000Z',
+        firstOutboundAt: '2026-12-04T11:30:20.000Z',
       }),
     ).toBe(90);
   });
@@ -156,7 +156,7 @@ describe('computeFirstResponseMinutes', () => {
     expect(
       computeFirstResponseMinutes({
         createdAt: '2026-12-04T10:00:00.000Z',
-        lastOutboundAt: '2026-12-04T09:59:00.000Z',
+        firstOutboundAt: '2026-12-04T09:59:00.000Z',
       }),
     ).toBe(0);
   });
@@ -165,7 +165,7 @@ describe('computeFirstResponseMinutes', () => {
     expect(
       computeFirstResponseMinutes({
         createdAt: '2026-12-04T10:00:00.000Z',
-        lastOutboundAt: null,
+        firstOutboundAt: null,
       }),
     ).toBeNull();
   });

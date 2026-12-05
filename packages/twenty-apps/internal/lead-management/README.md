@@ -31,9 +31,14 @@ All fields are ordinary person and company fields, readable through the REST and
 
 - **Task counts** are recounted whenever a task is created, completed, reopened, rescheduled, deleted or restored, and whenever a task is linked to or unlinked from a person or company. Done and deleted tasks are not counted. A task is overdue once its due date has passed; **Next task due** is the earliest upcoming due date.
 - Every hour the app recounts records whose next task just became overdue, and every night (04:30 UTC) it recounts everything as a safety net. Overdue counts can lag the due time by up to an hour.
-- **First response** and **Not contacted** read **Last contact** and **Last outbound** from the **Last contact** app. Without that app installed they stay empty and false; task counts still work.
-- **First response** is recorded once, the first time Last outbound is set, and never changes afterwards. For people contacted before this app was installed it is filled from the latest outbound contact, so it can overstate their real first response.
-- **Not contacted** is set every hour on leads (any lead status) with no Last contact that were created longer ago than **NOT_CONTACTED_AFTER_HOURS** (default 24, change it in the app's settings). It is cleared as soon as Last contact is set, or at the next hourly run when the person stops being a lead.
+- Two task changes landing at the same moment can both recount a record and the slower one may write a count that is already out of date. The hourly and nightly runs correct it.
+- **First response** and **Not contacted** require the **Last contact** app (it provides **Last contact** and **Last outbound**). Without it installed, First response stays empty and nobody is flagged Not contacted; task counts still work.
+- **First response** is recorded once, when Last outbound goes from empty to set (your team's first outbound contact), and never changes afterwards. Last outbound only keeps the latest contact, so people who already had one when this app was installed keep an empty First response rather than a wrong one. If the Last contact app is installed after this one, its backfill sets Last outbound to each person's latest contact, which is then recorded as their first response.
+- **Not contacted** is set every hour on leads (any lead status) with no Last contact that were created longer ago than **NOT_CONTACTED_AFTER_HOURS** (default 24, change it in the app's settings). It is cleared as soon as Last contact is set, or at the next hourly run when the person stops being a lead or, after the threshold is raised, is back inside it.
+
+## Rate limits and large workspaces
+
+The server allows each app a limited number of API calls per minute (500 by default), shared by every workspace the app is installed in. The app reads in pages of 200, writes records that get the same values in one call, and waits for the limit to refill when it is hit. The install, hourly and nightly runs stop shortly before their 5-minute timeout and report `isComplete: false`; the next run continues, because it only writes records that are still wrong.
 
 ## Group the follow-up views by owner
 
@@ -70,4 +75,4 @@ The `twenty` script preloads `scripts/posix-relative-paths.cjs`: twenty-sdk writ
 
 - People who existed before install have no status and no owner. Set them in bulk from the People table if they are leads.
 - Setting New on a fresh person is itself a status change, so the change date is written twice within a second. This is harmless.
-- Task counts, first response and Not contacted are filled in for existing records right after install (and again after each upgrade); on large workspaces the nightly run finishes anything the first pass did not reach.
+- Task counts and Not contacted are filled in for existing records right after install (and again after each upgrade); on large workspaces the hourly run finishes Not contacted and the nightly run finishes task counts the first pass did not reach.

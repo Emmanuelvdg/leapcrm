@@ -5,6 +5,7 @@ import {
   computeLeadStatusUpdateOnUpdate,
   type PersonLeadFields,
 } from 'src/utils/compute-lead-status-update';
+import { executeWithRetry } from 'src/utils/execute-with-retry';
 import { updatePersonLeadFields } from 'src/utils/update-person-lead-fields';
 
 type CurrentPersonLeadFields = {
@@ -15,9 +16,11 @@ type CurrentPersonLeadFields = {
 const fetchCurrentPersonLeadFields = async ({
   client,
   personId,
+  deadlineAt,
 }: {
   client: CoreApiClient;
   personId: string;
+  deadlineAt?: number;
 }): Promise<CurrentPersonLeadFields | null> => {
   // The generated client only knows these fields once the app is installed.
   const selection: Record<string, unknown> = {
@@ -25,12 +28,16 @@ const fetchCurrentPersonLeadFields = async ({
     leadStatus: true,
     leadStatusChangedAt: true,
   };
-  const response = (await client.query({
-    people: {
-      __args: { filter: { id: { eq: personId } }, first: 1 },
-      edges: { node: selection },
-    },
-  } as Parameters<CoreApiClient['query']>[0])) as {
+  const response = (await executeWithRetry(
+    () =>
+      client.query({
+        people: {
+          __args: { filter: { id: { eq: personId } }, first: 1 },
+          edges: { node: selection },
+        },
+      } as Parameters<CoreApiClient['query']>[0]),
+    { deadlineAt },
+  )) as {
     people?: { edges: { node: Partial<CurrentPersonLeadFields> }[] };
   };
   const person = response.people?.edges[0]?.node;
@@ -59,13 +66,19 @@ export const syncLeadStatusOnPersonCreated = async ({
   personId,
   person,
   now,
+  deadlineAt,
 }: {
   client: CoreApiClient;
   personId: string;
   person: PersonLeadFields;
   now: Date;
+  deadlineAt?: number;
 }): Promise<void> => {
-  const current = await fetchCurrentPersonLeadFields({ client, personId });
+  const current = await fetchCurrentPersonLeadFields({
+    client,
+    personId,
+    deadlineAt,
+  });
 
   if (!current) {
     return;
@@ -77,7 +90,7 @@ export const syncLeadStatusOnPersonCreated = async ({
   });
 
   if (data) {
-    await updatePersonLeadFields({ client, personId, data });
+    await updatePersonLeadFields({ client, personId, data, deadlineAt });
   }
 };
 
@@ -87,12 +100,14 @@ export const syncLeadStatusOnLeadStatusChanged = async ({
   before,
   after,
   now,
+  deadlineAt,
 }: {
   client: CoreApiClient;
   personId: string;
   before: PersonLeadFields | null | undefined;
   after: PersonLeadFields | null | undefined;
   now: Date;
+  deadlineAt?: number;
 }): Promise<void> => {
   const data = computeLeadStatusUpdateOnUpdate({
     before,
@@ -104,7 +119,11 @@ export const syncLeadStatusOnLeadStatusChanged = async ({
     return;
   }
 
-  const current = await fetchCurrentPersonLeadFields({ client, personId });
+  const current = await fetchCurrentPersonLeadFields({
+    client,
+    personId,
+    deadlineAt,
+  });
 
   if (!current) {
     return;
@@ -118,5 +137,5 @@ export const syncLeadStatusOnLeadStatusChanged = async ({
     return;
   }
 
-  await updatePersonLeadFields({ client, personId, data });
+  await updatePersonLeadFields({ client, personId, data, deadlineAt });
 };

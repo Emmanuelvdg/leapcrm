@@ -8,6 +8,9 @@ import { CoreApiClient } from 'twenty-client-sdk/core';
 import { LEAD_STATUS_CHANGED_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER } from 'src/constants/universal-identifiers';
 import { type PersonLeadFields } from 'src/utils/compute-lead-status-update';
 import { syncLeadStatusOnLeadStatusChanged } from 'src/utils/sync-person-lead-status';
+import { computeDeadlineAt } from 'src/utils/time-budget';
+
+const TIMEOUT_SECONDS = 30;
 
 const handler = async (
   event: DatabaseEventPayload<ObjectRecordUpdateEvent<PersonLeadFields>>,
@@ -24,6 +27,7 @@ const handler = async (
     before: event.properties.before,
     after: event.properties.after,
     now: new Date(),
+    deadlineAt: computeDeadlineAt({ timeoutSeconds: TIMEOUT_SECONDS }),
   });
 };
 
@@ -33,7 +37,7 @@ export default defineLogicFunction({
   universalIdentifier: LEAD_STATUS_CHANGED_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER,
   name: 'on-lead-status-changed',
   description: 'Records when a lead status changes in Lead status changed.',
-  timeoutSeconds: 30,
+  timeoutSeconds: TIMEOUT_SECONDS,
   databaseEventTriggerSettings: {
     eventName: 'person.updated',
     updatedFields: ['leadStatus'],

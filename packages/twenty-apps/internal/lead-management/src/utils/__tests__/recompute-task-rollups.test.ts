@@ -26,10 +26,10 @@ const writes = () =>
   mutationMock.mock.calls.map(([mutation]) => {
     const [mutationName, { __args }] = Object.entries(mutation)[0] as [
       string,
-      { __args: { id: string; data: unknown } },
+      { __args: { filter: { id: { in: string[] } }; data: unknown } },
     ];
 
-    return { mutationName, id: __args.id, data: __args.data };
+    return { mutationName, ids: __args.filter.id.in, data: __args.data };
   });
 
 beforeEach(() => {
@@ -93,18 +93,18 @@ describe('recomputeTaskRollups', () => {
         ]),
       );
 
-    const updatedCount = await recomputeTaskRollups({
+    const result = await recomputeTaskRollups({
       client,
       target: 'person',
       targetIds: ['person-1'],
       now: NOW,
     });
 
-    expect(updatedCount).toBe(1);
+    expect(result).toEqual({ updatedCount: 1, isComplete: true });
     expect(writes()).toEqual([
       {
-        mutationName: 'updatePerson',
-        id: 'person-1',
+        mutationName: 'updatePeople',
+        ids: ['person-1'],
         data: {
           openTaskCount: 2,
           overdueTaskCount: 1,
@@ -149,8 +149,8 @@ describe('recomputeTaskRollups', () => {
 
     expect(writes()).toEqual([
       {
-        mutationName: 'updateCompany',
-        id: 'company-1',
+        mutationName: 'updateCompanies',
+        ids: ['company-1'],
         data: { openTaskCount: 0, overdueTaskCount: 0, nextTaskDueAt: null },
       },
     ]);
@@ -182,14 +182,14 @@ describe('recomputeTaskRollups', () => {
         ]),
       );
 
-    const updatedCount = await recomputeTaskRollups({
+    const result = await recomputeTaskRollups({
       client,
       target: 'person',
       targetIds: ['person-1'],
       now: NOW,
     });
 
-    expect(updatedCount).toBe(0);
+    expect(result).toEqual({ updatedCount: 0, isComplete: true });
     expect(mutationMock).not.toHaveBeenCalled();
   });
 
@@ -237,15 +237,127 @@ describe('recomputeAllTaskRollups', () => {
       return connection(connectionName, []);
     });
 
-    const updatedCount = await recomputeAllTaskRollups({ client, now: NOW });
+    const result = await recomputeAllTaskRollups({ client, now: NOW });
 
-    expect(updatedCount).toBe(1);
+    expect(result).toEqual({ updatedCount: 1, isComplete: true });
     expect(writes()).toEqual([
       {
-        mutationName: 'updatePerson',
-        id: 'person-stale',
+        mutationName: 'updatePeople',
+        ids: ['person-stale'],
         data: { openTaskCount: 0, overdueTaskCount: 0, nextTaskDueAt: null },
       },
     ]);
+  });
+});
+
+describe('recomputeTaskRollups batching and time budget', () => {
+  const peopleWithStaleCounts = (ids: string[]) =>
+    connection(
+      'people',
+      ids.map((id) => ({
+        id,
+        openTaskCount: 4,
+        overdueTaskCount: 0,
+        nextTaskDueAt: null,
+      })),
+    );
+
+  it('writes records receiving identical counts with one update-many call', async () => {
+    queryMock
+      .mockResolvedValueOnce(
+        peopleWithStaleCounts(['person-1', 'person-2', 'person-3']),
+      )
+      .mockResolvedValueOnce(
+        connection('taskTargets', [
+          {
+            targetPersonId: 'person-3',
+            task: {
+              id: 'task-1',
+              status: 'TODO',
+              dueAt: null,
+              deletedAt: null,
+            },
+          },
+        ]),
+      );
+
+    const result = await recomputeTaskRollups({
+      client,
+      target: 'person',
+      targetIds: ['person-1', 'person-2', 'person-3'],
+      now: NOW,
+    });
+
+    expect(result).toEqual({ updatedCount: 3, isComplete: true });
+    expect(writes()).toEqual([
+      {
+        mutationName: 'updatePeople',
+        ids: ['person-1', 'person-2'],
+        data: { openTaskCount: 0, overdueTaskCount: 0, nextTaskDueAt: null },
+      },
+      {
+        mutationName: 'updatePeople',
+        ids: ['person-3'],
+        data: { openTaskCount: 1, overdueTaskCount: 0, nextTaskDueAt: null },
+      },
+    ]);
+  });
+
+  it('stops at the deadline and reports the run as incomplete', async () => {
+    const result = await recomputeTaskRollups({
+      client,
+      target: 'person',
+      targetIds: ['person-1'],
+      now: NOW,
+      deadlineAt: Date.now() - 1,
+    });
+
+    expect(result).toEqual({ updatedCount: 0, isComplete: false });
+    expect(queryMock).not.toHaveBeenCalled();
+    expect(mutationMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps the chunk written before the deadline and leaves the rest', async () => {
+    const deadlineAt = Date.now() + 60_000;
+    const firstChunkIds = Array.from(
+      { length: 200 },
+      (_, index) => `person-${index}`,
+    );
+
+    queryMock.mockImplementation(
+      async (query: Record<string, { __args: { filter: unknown } }>) => {
+        const [connectionName, { __args }] = Object.entries(query)[0];
+
+        if (connectionName === 'taskTargets') {
+          return connection('taskTargets', []);
+        }
+
+        return peopleWithStaleCounts(
+          (__args.filter as { id: { in: string[] } }).id.in,
+        );
+      },
+    );
+    mutationMock.mockImplementation(async () => {
+      vi.setSystemTime(deadlineAt + 1);
+
+      return {};
+    });
+    vi.useFakeTimers({ toFake: ['Date'] });
+
+    try {
+      const result = await recomputeTaskRollups({
+        client,
+        target: 'person',
+        targetIds: [...firstChunkIds, 'person-200'],
+        now: NOW,
+        deadlineAt,
+      });
+
+      expect(result).toEqual({ updatedCount: 200, isComplete: false });
+      expect(writes()).toHaveLength(1);
+      expect(writes()[0].ids).toEqual(firstChunkIds);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

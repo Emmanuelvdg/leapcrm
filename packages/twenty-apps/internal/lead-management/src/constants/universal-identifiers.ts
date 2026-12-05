@@ -1,6 +1,6 @@
 export const APP_DISPLAY_NAME = 'Lead management';
 export const APP_DESCRIPTION =
-  'Turns people into leads you can work. Adds a Lead status and a Lead owner to every person, records when the status last changed, counts open and overdue tasks on people and companies, tracks first response time, and adds lead views ("My leads", "Leads by status", "Unassigned leads", "No active task", "Overdue follow-ups", "Not contacted") and a "Lead follow-up" dashboard.';
+  'Turns people into leads you can work. Adds a Lead status and a Lead owner to every person, records when the status last changed, counts open and overdue tasks on people and companies, tracks first response time, and adds lead views ("My leads", "Leads by status", "Unassigned leads", "No active task", "Overdue follow-ups", "Not contacted") and a "Lead follow-up" dashboard. First response and "Not contacted" need the Last contact app; without it they stay empty.';
 export const APPLICATION_UNIVERSAL_IDENTIFIER =
   'eb3aec31-ed32-4109-be5b-410bf6e911a7';
 export const DEFAULT_ROLE_UNIVERSAL_IDENTIFIER =

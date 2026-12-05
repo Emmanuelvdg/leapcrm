@@ -8,22 +8,27 @@ import {
 } from 'src/utils/compute-follow-up-rollup';
 import {
   chunk,
+  EMPTY_WRITE_RESULT,
   fetchAllRecords,
+  type FollowUpWriteResult,
+  mergeWriteResults,
   QUERY_MAX_RECORDS,
-  updateRecord,
+  type RecordUpdate,
+  writeRecordUpdates,
 } from 'src/utils/follow-up-records';
+import { hasTimeLeft } from 'src/utils/time-budget';
 
 export type RollupTarget = 'person' | 'company';
 
 const ROLLUP_TARGET_SETTINGS = {
   person: {
     connectionName: 'people',
-    mutationName: 'updatePerson',
+    mutationName: 'updatePeople',
     targetIdField: 'targetPersonId',
   },
   company: {
     connectionName: 'companies',
-    mutationName: 'updateCompany',
+    mutationName: 'updateCompanies',
     targetIdField: 'targetCompanyId',
   },
 } as const;
@@ -73,13 +78,16 @@ export const collectTaskTargetIds = (
 export const fetchTaskTargetIdsForTask = async ({
   client,
   taskId,
+  deadlineAt,
 }: {
   client: CoreApiClient;
   taskId: string;
+  deadlineAt?: number;
 }): Promise<TaskTargetIds> =>
   collectTaskTargetIds(
     await fetchAllRecords<TaskTargetNode>({
       client,
+      deadlineAt,
       connectionName: 'taskTargets',
       filter: {
         and: [
@@ -100,16 +108,19 @@ const fetchTasksByTargetId = async ({
   client,
   target,
   targetIds,
+  deadlineAt,
 }: {
   client: CoreApiClient;
   target: RollupTarget;
   targetIds: string[];
+  deadlineAt?: number;
 }): Promise<Map<string, FollowUpTask[]>> => {
   const { targetIdField } = ROLLUP_TARGET_SETTINGS[target];
   const tasksByTargetId = new Map<string, FollowUpTask[]>();
 
   const taskTargets = await fetchAllRecords<TaskTargetNode>({
     client,
+    deadlineAt,
     connectionName: 'taskTargets',
     filter: { [targetIdField]: { in: targetIds } },
     selection: { id: true, [targetIdField]: true, task: TASK_SELECTION },
@@ -139,18 +150,25 @@ export const recomputeTaskRollups = async ({
   target,
   targetIds,
   now,
+  deadlineAt,
 }: {
   client: CoreApiClient;
   target: RollupTarget;
   targetIds: string[];
   now: Date;
-}): Promise<number> => {
+  deadlineAt?: number;
+}): Promise<FollowUpWriteResult> => {
   const { connectionName, mutationName } = ROLLUP_TARGET_SETTINGS[target];
-  let updatedCount = 0;
+  let result = EMPTY_WRITE_RESULT;
 
   for (const targetIdsChunk of chunk(unique(targetIds), QUERY_MAX_RECORDS)) {
+    if (!hasTimeLeft(deadlineAt)) {
+      return { ...result, isComplete: false };
+    }
+
     const records = await fetchAllRecords<RollupRecord>({
       client,
+      deadlineAt,
       connectionName,
       filter: { id: { in: targetIdsChunk } },
       selection: ROLLUP_SELECTION,
@@ -164,7 +182,10 @@ export const recomputeTaskRollups = async ({
       client,
       target,
       targetIds: records.map((record) => record.id),
+      deadlineAt,
     });
+
+    const updates: RecordUpdate[] = [];
 
     for (const record of records) {
       const rollup = computeFollowUpRollup({
@@ -172,52 +193,67 @@ export const recomputeTaskRollups = async ({
         now,
       });
 
-      if (isSameFollowUpRollup(record, rollup)) {
-        continue;
+      if (!isSameFollowUpRollup(record, rollup)) {
+        updates.push({ id: record.id, data: rollup });
       }
+    }
 
-      await updateRecord({ client, mutationName, id: record.id, data: rollup });
-      updatedCount += 1;
+    result = mergeWriteResults(
+      result,
+      await writeRecordUpdates({ client, mutationName, updates, deadlineAt }),
+    );
+
+    if (!result.isComplete) {
+      return result;
     }
   }
 
-  return updatedCount;
+  return result;
 };
 
 export const recomputeTaskRollupsForIds = async ({
   client,
   ids,
   now,
+  deadlineAt,
 }: {
   client: CoreApiClient;
   ids: TaskTargetIds;
   now: Date;
-}): Promise<number> =>
-  (await recomputeTaskRollups({
-    client,
-    target: 'person',
-    targetIds: ids.personIds,
-    now,
-  })) +
-  (await recomputeTaskRollups({
-    client,
-    target: 'company',
-    targetIds: ids.companyIds,
-    now,
-  }));
+  deadlineAt?: number;
+}): Promise<FollowUpWriteResult> =>
+  mergeWriteResults(
+    await recomputeTaskRollups({
+      client,
+      target: 'person',
+      targetIds: ids.personIds,
+      now,
+      deadlineAt,
+    }),
+    await recomputeTaskRollups({
+      client,
+      target: 'company',
+      targetIds: ids.companyIds,
+      now,
+      deadlineAt,
+    }),
+  );
 
 const fetchIdsWithRollup = async ({
   client,
   target,
   filter,
+  deadlineAt,
 }: {
   client: CoreApiClient;
   target: RollupTarget;
   filter: Record<string, unknown>;
+  deadlineAt?: number;
 }): Promise<string[]> =>
   (
     await fetchAllRecords<{ id: string }>({
       client,
+      deadlineAt,
       connectionName: ROLLUP_TARGET_SETTINGS[target].connectionName,
       filter,
       selection: { id: true },
@@ -227,36 +263,50 @@ const fetchIdsWithRollup = async ({
 export const recomputeTaskRollupsWithPassedDueDates = async ({
   client,
   now,
+  deadlineAt,
 }: {
   client: CoreApiClient;
   now: Date;
-}): Promise<number> => {
+  deadlineAt?: number;
+}): Promise<FollowUpWriteResult> => {
   const filter = { nextTaskDueAt: { lt: now.toISOString() } };
 
   return recomputeTaskRollupsForIds({
     client,
     ids: {
-      personIds: await fetchIdsWithRollup({ client, target: 'person', filter }),
+      personIds: await fetchIdsWithRollup({
+        client,
+        target: 'person',
+        filter,
+        deadlineAt,
+      }),
       companyIds: await fetchIdsWithRollup({
         client,
         target: 'company',
         filter,
+        deadlineAt,
       }),
     },
     now,
+    deadlineAt,
   });
 };
 
+// Bounded by deadlineAt: what is left is picked up by the next run, which
+// re-reads everything but only writes records whose counts are still wrong.
 export const recomputeAllTaskRollups = async ({
   client,
   now,
+  deadlineAt,
 }: {
   client: CoreApiClient;
   now: Date;
-}): Promise<number> => {
+  deadlineAt?: number;
+}): Promise<FollowUpWriteResult> => {
   const linkedIds = collectTaskTargetIds(
     await fetchAllRecords<TaskTargetNode>({
       client,
+      deadlineAt,
       connectionName: 'taskTargets',
       filter: {
         or: [
@@ -287,6 +337,7 @@ export const recomputeAllTaskRollups = async ({
           client,
           target: 'person',
           filter: staleFilter,
+          deadlineAt,
         })),
       ]),
       companyIds: unique([
@@ -295,9 +346,11 @@ export const recomputeAllTaskRollups = async ({
           client,
           target: 'company',
           filter: staleFilter,
+          deadlineAt,
         })),
       ]),
     },
     now,
+    deadlineAt,
   });
 };

@@ -1,8 +1,33 @@
 import { type CoreApiClient } from 'twenty-client-sdk/core';
 
 import { executeWithRetry } from 'src/utils/execute-with-retry';
+import { hasTimeLeft } from 'src/utils/time-budget';
 
-export const QUERY_MAX_RECORDS = 100;
+// Matches the server's QUERY_MAX_RECORDS: the largest page it serves by
+// default, so full scans spend as few rate-limited calls as possible.
+export const QUERY_MAX_RECORDS = 200;
+
+export type UpdateManyMutationName = 'updatePeople' | 'updateCompanies';
+
+export type RecordUpdate = { id: string; data: Record<string, unknown> };
+
+// isComplete is false when the run stopped at its deadline; the records it
+// did not reach still hold wrong values and are fixed by the next run, which
+// skips the ones already written.
+export type FollowUpWriteResult = { updatedCount: number; isComplete: boolean };
+
+export const EMPTY_WRITE_RESULT: FollowUpWriteResult = {
+  updatedCount: 0,
+  isComplete: true,
+};
+
+export const mergeWriteResults = (
+  first: FollowUpWriteResult,
+  second: FollowUpWriteResult,
+): FollowUpWriteResult => ({
+  updatedCount: first.updatedCount + second.updatedCount,
+  isComplete: first.isComplete && second.isComplete,
+});
 
 type Connection<TNode> = {
   edges: { node: TNode }[];
@@ -16,25 +41,29 @@ export const fetchAllRecords = async <TNode>({
   connectionName,
   filter,
   selection,
+  deadlineAt,
 }: {
   client: CoreApiClient;
   connectionName: string;
   filter: Record<string, unknown>;
   selection: Record<string, unknown>;
+  deadlineAt?: number;
 }): Promise<TNode[]> => {
   const nodes: TNode[] = [];
   let cursor: string | undefined;
   let hasNextPage = true;
 
   while (hasNextPage) {
-    const response = (await executeWithRetry(() =>
-      client.query({
-        [connectionName]: {
-          __args: { filter, first: QUERY_MAX_RECORDS, after: cursor },
-          edges: { node: selection },
-          pageInfo: { hasNextPage: true, endCursor: true },
-        },
-      } as Parameters<CoreApiClient['query']>[0]),
+    const response = (await executeWithRetry(
+      () =>
+        client.query({
+          [connectionName]: {
+            __args: { filter, first: QUERY_MAX_RECORDS, after: cursor },
+            edges: { node: selection },
+            pageInfo: { hasNextPage: true, endCursor: true },
+          },
+        } as Parameters<CoreApiClient['query']>[0]),
+      { deadlineAt },
     )) as unknown as Record<string, Connection<TNode> | undefined>;
     const connection = response[connectionName];
 
@@ -57,20 +86,69 @@ export const chunk = <TItem>(items: TItem[], size: number): TItem[][] => {
   return chunks;
 };
 
-export const updateRecord = async ({
+const toStableKey = (data: Record<string, unknown>): string =>
+  JSON.stringify(
+    Object.keys(data)
+      .sort()
+      .map((key) => [key, data[key]]),
+  );
+
+export const groupUpdatesByData = (
+  updates: RecordUpdate[],
+): { ids: string[]; data: Record<string, unknown> }[] => {
+  const groups = new Map<
+    string,
+    { ids: string[]; data: Record<string, unknown> }
+  >();
+
+  for (const { id, data } of updates) {
+    const key = toStableKey(data);
+    const group = groups.get(key);
+
+    if (group) {
+      group.ids.push(id);
+    } else {
+      groups.set(key, { ids: [id], data });
+    }
+  }
+
+  return [...groups.values()];
+};
+
+// Every API call counts against the app's rate limit, so records receiving
+// identical values are written together with one update-many call.
+export const writeRecordUpdates = async ({
   client,
   mutationName,
-  id,
-  data,
+  updates,
+  deadlineAt,
 }: {
   client: CoreApiClient;
-  mutationName: 'updatePerson' | 'updateCompany';
-  id: string;
-  data: Record<string, unknown>;
-}): Promise<void> => {
-  await executeWithRetry(() =>
-    client.mutation({
-      [mutationName]: { __args: { id, data }, id: true },
-    } as Parameters<CoreApiClient['mutation']>[0]),
-  );
+  mutationName: UpdateManyMutationName;
+  updates: RecordUpdate[];
+  deadlineAt?: number;
+}): Promise<FollowUpWriteResult> => {
+  let updatedCount = 0;
+
+  for (const { ids, data } of groupUpdatesByData(updates)) {
+    for (const idsChunk of chunk(ids, QUERY_MAX_RECORDS)) {
+      if (!hasTimeLeft(deadlineAt)) {
+        return { updatedCount, isComplete: false };
+      }
+
+      await executeWithRetry(
+        () =>
+          client.mutation({
+            [mutationName]: {
+              __args: { filter: { id: { in: idsChunk } }, data },
+              id: true,
+            },
+          } as Parameters<CoreApiClient['mutation']>[0]),
+        { deadlineAt },
+      );
+      updatedCount += idsChunk.length;
+    }
+  }
+
+  return { updatedCount, isComplete: true };
 };
