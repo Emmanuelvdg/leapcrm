@@ -1,6 +1,6 @@
 export const APP_DISPLAY_NAME = 'Task reminders';
 export const APP_DESCRIPTION =
-  'Tells calls, meetings, follow-ups and site visits apart from to-dos. Adds a Type, an End time and a Reminder to every task, fills in a default reminder per type, and adds "My agenda", "My overdue tasks" and "Appointments" views.';
+  'Tells calls, meetings, follow-ups and site visits apart from to-dos. Adds a Type, an End time and a Reminder to every task, fills in a default reminder per type, emails the assignee when a reminder is due plus a daily digest of tasks due today and overdue, and adds "My agenda", "My overdue tasks" and "Appointments" views.';
 export const APPLICATION_UNIVERSAL_IDENTIFIER =
   'fbfd6b58-1412-42eb-897f-12c57dbe2c7d';
 export const DEFAULT_ROLE_UNIVERSAL_IDENTIFIER =
@@ -116,3 +116,26 @@ export const MY_OVERDUE_TASKS_NAVIGATION_MENU_ITEM_UNIVERSAL_IDENTIFIER =
   '14f6371d-9ebd-4f25-b938-9ffbe89a8fb4';
 export const APPOINTMENTS_NAVIGATION_MENU_ITEM_UNIVERSAL_IDENTIFIER =
   '0b6c8b40-7ff8-41a6-9fde-46dd11b99f19';
+
+export const REMINDER_FROM_ADDRESS_VARIABLE_UNIVERSAL_IDENTIFIER =
+  '68e02073-d66d-4e40-a9a0-8275339fff9c';
+export const DIGEST_HOUR_VARIABLE_UNIVERSAL_IDENTIFIER =
+  '0c99bd9b-0ea4-438f-a6fc-ca4cdc5dfaee';
+export const DEFAULT_TIME_ZONE_VARIABLE_UNIVERSAL_IDENTIFIER =
+  'f51f7aba-916d-4d9a-bb4b-87f0645b44f2';
+
+export const TASK_REMINDER_SENT_AT_FIELD_UNIVERSAL_IDENTIFIER =
+  '0a8e259b-562f-440a-af30-5f6a8d2daa38';
+export const WORKSPACE_MEMBER_TASK_DIGEST_OPT_OUT_FIELD_UNIVERSAL_IDENTIFIER =
+  'f7f2a505-7af9-4060-a65c-64a1b2798845';
+
+export const SEND_DUE_REMINDERS_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER =
+  '7e27f182-1ad7-4d98-8f0d-3388b44a3fc0';
+export const SEND_DAILY_DIGEST_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER =
+  '10031e79-8cd9-499b-afde-8aa7d00fa74c';
+export const TASK_REMINDER_TIME_UPDATED_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER =
+  '376fe765-0f71-46ac-8837-bfcc597dfd3f';
+export const SERVE_DIGEST_PREFERENCE_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER =
+  'cb7ce745-7b0b-4158-8666-8ed9ed142677';
+export const UPDATE_DIGEST_PREFERENCE_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER =
+  'a676e904-69c8-4d5a-ac3c-090be1204991';

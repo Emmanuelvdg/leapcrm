@@ -1,6 +1,6 @@
 # Task reminders
 
-**Tell calls, meetings, follow-ups and site visits apart from to-dos, and give every task a reminder.**
+**Tell calls, meetings, follow-ups and site visits apart from to-dos, give every task a reminder, and email reps when tasks are due.**
 
 ## What you get
 
@@ -14,7 +14,32 @@
   - **My overdue**: your open tasks past their due time.
   - **Appointments**: open meetings and site visits for everyone, earliest first.
 
-This app stores reminders; it does not send them yet.
+- **Reminder emails.** Every 5 minutes the app emails the assignee of each open task whose reminder time (due time minus the reminder) has come. The email has the task title, its due time in the rep's time zone, its type, the people, companies and deals it is linked to, and a link to the task. Each task gets one reminder:
+  - The new **Reminder sent** field on Tasks records when it went out. A task with it filled is not reminded again.
+  - Changing the due time or the reminder after the reminder went out clears **Reminder sent**, so the new reminder is sent.
+  - Late or skipped runs catch up: any reminder that came due in the last 60 minutes and was not sent goes out on the next run. Older ones are dropped, so an outage or a fresh install does not send a burst of stale reminders. Reminders set more than 7 days (10,080 minutes) before the due time are not sent.
+  - A failed send (for example a suppressed address) is retried on the next runs while it is inside those 60 minutes.
+- **Daily digest.** Every rep with open tasks due today or overdue gets one email a day at 8:00 in their own time zone (the one on their profile), listing overdue tasks and tasks still due today, each linked to the task. A missed run is caught up during the next 3 hours. Reps with nothing due get no email. Each section shows up to 25 tasks.
+- **Digest opt-out.** The new **No daily task digest** field on workspace members turns the digest off for a member. Members cannot edit their own workspace member record, so every digest carries a "Stop these daily emails" link to a page where the rep turns the digest off, or back on, with one click. The link is signed for that member and cannot be used for anyone else. Admins can also tick the field on the member's record. Reminder emails are not affected.
+
+## Setting up email
+
+Apps cannot use the server's own mailer (the one that sends password resets), so the emails go through the workspace's **emailing domain**, the domain used for email campaigns:
+
+1. The server needs an emailing domain driver (`EMAILING_DOMAIN_DRIVER`, for example `RESEND` or `AWS_SES`), and the workspace needs the email group feature flag (`IS_EMAIL_GROUP_ENABLED`).
+2. In **Settings > Communication > Emails**, add a sending domain (for example `mail.example.com`) and verify it.
+3. In the app settings, set `REMINDER_FROM_ADDRESS` to an address on that domain, for example `reminders@mail.example.com`.
+
+Until `REMINDER_FROM_ADDRESS` is set, the cron functions do nothing and no task is marked as reminded. Emails count against the workspace's email credits like campaign emails, and suppressed addresses are skipped.
+
+Other settings:
+
+- `DIGEST_HOUR`: hour of the day (0-23) the digest is sent in each rep's time zone. Default 8.
+- `DEFAULT_TIME_ZONE`: time zone for reps whose profile follows the system time zone, which a server job cannot see. Default `UTC`.
+
+Links in the emails use the workspace's custom domain, or its subdomain URL when it has none.
+
+The app's role has the **Workspace** settings permission, because the server guards emailing domains and sending with it. Its object permissions are limited to reading and updating tasks and workspace members, and reading task targets, people, companies and deals.
 
 ## Where the fields show on a task
 
@@ -63,4 +88,6 @@ corepack yarn typecheck
 corepack yarn twenty apply
 ```
 
-The default reminder is set by the `on-task-created` and `on-task-type-updated` logic functions, which run on the `task.created` event and on `task.updated` when the type changes, so the worker must be running.
+The default reminder is set by the `on-task-created` and `on-task-type-updated` logic functions, which run on the `task.created` event and on `task.updated` when the type changes. `on-task-reminder-time-updated` re-arms a reminder when the due time or the reminder changes. `send-due-reminders` (every 5 minutes) and `send-daily-digest` (hourly) are cron functions. All of them need the worker running.
+
+The cron functions stop a little before their timeout and leave the rest to the next run, and retry when the server's per-app rate limit is hit.

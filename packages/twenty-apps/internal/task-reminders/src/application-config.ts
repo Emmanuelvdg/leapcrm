@@ -4,14 +4,24 @@ import {
   DEFAULT_REMINDER_MINUTES_BY_TASK_TYPE,
   REMINDER_MINUTES_VARIABLE_NAME_BY_TASK_TYPE,
 } from 'src/constants/reminder-settings';
+import {
+  DEFAULT_DIGEST_HOUR,
+  DEFAULT_TIME_ZONE,
+  DEFAULT_TIME_ZONE_VARIABLE_NAME,
+  DIGEST_HOUR_VARIABLE_NAME,
+  REMINDER_FROM_ADDRESS_VARIABLE_NAME,
+} from 'src/constants/reminder-delivery';
 import { TASK_TYPE, type TaskType } from 'src/constants/task-type';
 import {
   APP_DESCRIPTION,
   APP_DISPLAY_NAME,
   APPLICATION_UNIVERSAL_IDENTIFIER,
   CALL_REMINDER_VARIABLE_UNIVERSAL_IDENTIFIER,
+  DEFAULT_TIME_ZONE_VARIABLE_UNIVERSAL_IDENTIFIER,
+  DIGEST_HOUR_VARIABLE_UNIVERSAL_IDENTIFIER,
   FOLLOW_UP_REMINDER_VARIABLE_UNIVERSAL_IDENTIFIER,
   MEETING_REMINDER_VARIABLE_UNIVERSAL_IDENTIFIER,
+  REMINDER_FROM_ADDRESS_VARIABLE_UNIVERSAL_IDENTIFIER,
   SITE_VISIT_REMINDER_VARIABLE_UNIVERSAL_IDENTIFIER,
   TO_DO_REMINDER_VARIABLE_UNIVERSAL_IDENTIFIER,
 } from 'src/constants/universal-identifiers';
@@ -62,5 +72,29 @@ export default defineApplication({
       TO_DO_REMINDER_VARIABLE_UNIVERSAL_IDENTIFIER,
       'To-do',
     ),
+    [REMINDER_FROM_ADDRESS_VARIABLE_NAME]: {
+      universalIdentifier: REMINDER_FROM_ADDRESS_VARIABLE_UNIVERSAL_IDENTIFIER,
+      description:
+        'Sender of reminder and digest emails, e.g. reminders@mail.example.com. Its domain must be a verified emailing domain of the workspace. Leave empty to send no emails.',
+      type: FieldType.TEXT,
+      value: '',
+      isSecret: false,
+    },
+    [DIGEST_HOUR_VARIABLE_NAME]: {
+      universalIdentifier: DIGEST_HOUR_VARIABLE_UNIVERSAL_IDENTIFIER,
+      description:
+        'Hour of the day (0-23) in the time zone of each rep when the daily task digest is sent.',
+      type: FieldType.NUMBER,
+      value: DEFAULT_DIGEST_HOUR,
+      isSecret: false,
+    },
+    [DEFAULT_TIME_ZONE_VARIABLE_NAME]: {
+      universalIdentifier: DEFAULT_TIME_ZONE_VARIABLE_UNIVERSAL_IDENTIFIER,
+      description:
+        'Time zone for reps whose profile follows the system time zone, e.g. Asia/Kolkata. Used for due times in emails and for the digest hour.',
+      type: FieldType.TEXT,
+      value: DEFAULT_TIME_ZONE,
+      isSecret: false,
+    },
   },
 });
