@@ -14,11 +14,14 @@ import { ViewFieldEntity } from 'src/engine/metadata-modules/view-field/entities
 import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 import { WorkspaceMigrationRunnerService } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/services/workspace-migration-runner.service';
 
+// A field a user moved out of System and back is indistinguishable from one
+// never moved: overrides equal to the base are dropped, so no viewFieldGroupId
+// override is left and this command moves it again.
 @RegisteredWorkspaceCommand('2.33.0', 1796373061302)
 @Command({
   name: 'upgrade:2-33:move-app-record-page-fields-to-general',
   description:
-    'Move record-page fields that the engine placed in the System group for app and custom fields into the General group, leaving system fields, standard fields and fields a user moved where they are',
+    'Move record-page fields that the engine placed in the System group for app and custom fields into the General group (or the first non-System group when there is none), leaving system fields, standard fields and fields a user moved to another group where they are',
 })
 export class MoveAppRecordPageFieldsToGeneralCommand extends ProvisionedWorkspaceCommandRunner {
   constructor(
@@ -72,10 +75,10 @@ export class MoveAppRecordPageFieldsToGeneralCommand extends ProvisionedWorkspac
         const transactionalViewFieldRepository =
           entityManager.getRepository(ViewFieldEntity);
 
-        for (const { id, viewFieldGroupId, position } of moves) {
+        for (const { id, viewFieldGroupId, position, overrides } of moves) {
           await transactionalViewFieldRepository.update(
             { id, workspaceId },
-            { viewFieldGroupId, position },
+            { viewFieldGroupId, position, overrides },
           );
         }
       },

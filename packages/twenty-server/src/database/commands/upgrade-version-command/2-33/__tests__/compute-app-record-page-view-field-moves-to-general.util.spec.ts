@@ -28,6 +28,47 @@ const getGroupUniversalIdentifier = (name: string) =>
 const GENERAL_GROUP_UNIVERSAL_IDENTIFIER =
   getGroupUniversalIdentifier('General');
 const SYSTEM_GROUP_UNIVERSAL_IDENTIFIER = getGroupUniversalIdentifier('System');
+const DEAL_GROUP_UNIVERSAL_IDENTIFIER = getGroupUniversalIdentifier('Deal');
+const RELATIONS_GROUP_UNIVERSAL_IDENTIFIER =
+  getGroupUniversalIdentifier('Relations');
+
+const GENERAL_AND_SYSTEM_GROUPS = [
+  {
+    id: 'general-group-id',
+    universalIdentifier: GENERAL_GROUP_UNIVERSAL_IDENTIFIER,
+    position: 0,
+  },
+  {
+    id: 'system-group-id',
+    universalIdentifier: SYSTEM_GROUP_UNIVERSAL_IDENTIFIER,
+    position: 1,
+  },
+];
+
+// Opportunity's record page has no General group.
+const OPPORTUNITY_LIKE_GROUPS = [
+  {
+    id: 'relations-group-id',
+    universalIdentifier: RELATIONS_GROUP_UNIVERSAL_IDENTIFIER,
+    position: 1,
+  },
+  {
+    id: 'system-group-id',
+    universalIdentifier: SYSTEM_GROUP_UNIVERSAL_IDENTIFIER,
+    position: 2,
+  },
+  {
+    id: 'deal-group-id',
+    universalIdentifier: DEAL_GROUP_UNIVERSAL_IDENTIFIER,
+    position: 0,
+  },
+];
+
+type ViewFieldGroupFixture = {
+  id: string;
+  universalIdentifier: string;
+  position: number;
+};
 
 const buildFlatEntityMaps = (entities: { universalIdentifier: string }[]) =>
   ({
@@ -47,7 +88,10 @@ type ViewFieldFixture = {
   overrides?: Record<string, unknown> | null;
 };
 
-const buildFlatMaps = (viewFields: ViewFieldFixture[]) => {
+const buildFlatMaps = (
+  viewFields: ViewFieldFixture[],
+  viewFieldGroups: ViewFieldGroupFixture[] = GENERAL_AND_SYSTEM_GROUPS,
+) => {
   const fields = [
     {
       universalIdentifier: 'lead-status-field-uid',
@@ -73,20 +117,11 @@ const buildFlatMaps = (viewFields: ViewFieldFixture[]) => {
     },
   ];
 
-  const groups = [
-    {
-      id: 'general-group-id',
-      universalIdentifier: GENERAL_GROUP_UNIVERSAL_IDENTIFIER,
-      isActive: true,
-      deletedAt: null,
-    },
-    {
-      id: 'system-group-id',
-      universalIdentifier: SYSTEM_GROUP_UNIVERSAL_IDENTIFIER,
-      isActive: true,
-      deletedAt: null,
-    },
-  ];
+  const groups = viewFieldGroups.map((viewFieldGroup) => ({
+    ...viewFieldGroup,
+    isActive: true,
+    deletedAt: null,
+  }));
 
   return {
     flatObjectMetadataMaps: buildFlatEntityMaps([
@@ -102,6 +137,9 @@ const buildFlatMaps = (viewFields: ViewFieldFixture[]) => {
         universalIdentifier: RECORD_PAGE_VIEW_UNIVERSAL_IDENTIFIER,
         isActive: true,
         deletedAt: null,
+        viewFieldGroupUniversalIdentifiers: groups.map(
+          (group) => group.universalIdentifier,
+        ),
         viewFieldUniversalIdentifiers: viewFields.map(
           (viewField) => viewField.universalIdentifier,
         ),
@@ -151,11 +189,13 @@ describe('computeAppRecordPageViewFieldMovesToGeneral', () => {
         id: 'lead-status-view-field-id',
         viewFieldGroupId: 'general-group-id',
         position: 4,
+        overrides: null,
       },
       {
         id: 'lead-owner-view-field-id',
         viewFieldGroupId: 'general-group-id',
         position: 5,
+        overrides: null,
       },
     ]);
   });
@@ -193,5 +233,98 @@ describe('computeAppRecordPageViewFieldMovesToGeneral', () => {
     );
 
     expect(moves).toEqual([]);
+  });
+
+  it('should move app fields to the first non-System group when there is no General group', () => {
+    const moves = computeAppRecordPageViewFieldMovesToGeneral(
+      buildFlatMaps(
+        [
+          {
+            universalIdentifier: 'amount-view-field',
+            fieldMetadataUniversalIdentifier: 'standard-field-uid',
+            viewFieldGroupUniversalIdentifier: DEAL_GROUP_UNIVERSAL_IDENTIFIER,
+            position: 2,
+          },
+          {
+            universalIdentifier: 'lead-status-view-field',
+            fieldMetadataUniversalIdentifier: 'lead-status-field-uid',
+            viewFieldGroupUniversalIdentifier:
+              SYSTEM_GROUP_UNIVERSAL_IDENTIFIER,
+            position: 9,
+          },
+        ],
+        OPPORTUNITY_LIKE_GROUPS,
+      ),
+    );
+
+    expect(moves).toEqual([
+      {
+        id: 'lead-status-view-field-id',
+        viewFieldGroupId: 'deal-group-id',
+        position: 3,
+        overrides: null,
+      },
+    ]);
+  });
+
+  it('should not move anything when System is the only group', () => {
+    const moves = computeAppRecordPageViewFieldMovesToGeneral(
+      buildFlatMaps(
+        [
+          {
+            universalIdentifier: 'lead-status-view-field',
+            fieldMetadataUniversalIdentifier: 'lead-status-field-uid',
+            viewFieldGroupUniversalIdentifier:
+              SYSTEM_GROUP_UNIVERSAL_IDENTIFIER,
+            position: 0,
+          },
+        ],
+        [
+          {
+            id: 'system-group-id',
+            universalIdentifier: SYSTEM_GROUP_UNIVERSAL_IDENTIFIER,
+            position: 0,
+          },
+        ],
+      ),
+    );
+
+    expect(moves).toEqual([]);
+  });
+
+  it('should drop a position override set while the field was in System and keep other overrides', () => {
+    const moves = computeAppRecordPageViewFieldMovesToGeneral(
+      buildFlatMaps([
+        {
+          universalIdentifier: 'lead-status-view-field',
+          fieldMetadataUniversalIdentifier: 'lead-status-field-uid',
+          viewFieldGroupUniversalIdentifier: SYSTEM_GROUP_UNIVERSAL_IDENTIFIER,
+          position: 7,
+          overrides: { position: 0 },
+        },
+        {
+          universalIdentifier: 'lead-owner-view-field',
+          fieldMetadataUniversalIdentifier: 'lead-owner-field-uid',
+          viewFieldGroupUniversalIdentifier: SYSTEM_GROUP_UNIVERSAL_IDENTIFIER,
+          position: 8,
+          overrides: { position: 1, isVisible: false },
+        },
+      ]),
+    );
+
+    expect(moves).toEqual([
+      {
+        id: 'lead-status-view-field-id',
+        viewFieldGroupId: 'general-group-id',
+        position: 0,
+        overrides: null,
+      },
+      {
+        id: 'lead-owner-view-field-id',
+        viewFieldGroupId: 'general-group-id',
+        position: 1,
+        overrides: { isVisible: false },
+      },
+    ]);
   });
 });

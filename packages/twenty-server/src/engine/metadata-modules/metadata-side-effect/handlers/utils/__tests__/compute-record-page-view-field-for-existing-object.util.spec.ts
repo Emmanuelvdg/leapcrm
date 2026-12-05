@@ -27,6 +27,39 @@ const SYSTEM_GROUP_UNIVERSAL_IDENTIFIER =
     name: 'System',
   });
 
+const DEAL_GROUP_UNIVERSAL_IDENTIFIER =
+  getSystemViewFieldGroupUniversalIdentifier({
+    objectMetadataApplicationUniversalIdentifier:
+      TWENTY_STANDARD_APPLICATION_UNIVERSAL_IDENTIFIER,
+    viewUniversalIdentifier: RECORD_PAGE_VIEW_UNIVERSAL_IDENTIFIER,
+    name: 'Deal',
+  });
+
+const RELATIONS_GROUP_UNIVERSAL_IDENTIFIER =
+  getSystemViewFieldGroupUniversalIdentifier({
+    objectMetadataApplicationUniversalIdentifier:
+      TWENTY_STANDARD_APPLICATION_UNIVERSAL_IDENTIFIER,
+    viewUniversalIdentifier: RECORD_PAGE_VIEW_UNIVERSAL_IDENTIFIER,
+    name: 'Relations',
+  });
+
+type ViewFieldGroupFixture = {
+  universalIdentifier: string;
+  position: number;
+};
+
+const GENERAL_AND_SYSTEM_GROUPS: ViewFieldGroupFixture[] = [
+  { universalIdentifier: GENERAL_GROUP_UNIVERSAL_IDENTIFIER, position: 0 },
+  { universalIdentifier: SYSTEM_GROUP_UNIVERSAL_IDENTIFIER, position: 1 },
+];
+
+// Opportunity's record page has no General group.
+const OPPORTUNITY_LIKE_GROUPS: ViewFieldGroupFixture[] = [
+  { universalIdentifier: RELATIONS_GROUP_UNIVERSAL_IDENTIFIER, position: 1 },
+  { universalIdentifier: SYSTEM_GROUP_UNIVERSAL_IDENTIFIER, position: 2 },
+  { universalIdentifier: DEAL_GROUP_UNIVERSAL_IDENTIFIER, position: 0 },
+];
+
 const buildFlatEntityMaps = (entities: Record<string, object>) =>
   ({
     byUniversalIdentifier: entities,
@@ -35,32 +68,19 @@ const buildFlatEntityMaps = (entities: Record<string, object>) =>
   }) as never;
 
 const buildFlatMaps = ({
-  hasGeneralGroup = true,
-}: { hasGeneralGroup?: boolean } = {}): Pick<
+  viewFieldGroups = GENERAL_AND_SYSTEM_GROUPS,
+}: { viewFieldGroups?: ViewFieldGroupFixture[] } = {}): Pick<
   AllFlatEntityMaps,
   | 'flatViewMaps'
   | 'flatViewFieldMaps'
   | 'flatViewFieldGroupMaps'
   | 'flatPageLayoutWidgetMaps'
 > => {
-  const groups = [
-    ...(hasGeneralGroup
-      ? [
-          {
-            universalIdentifier: GENERAL_GROUP_UNIVERSAL_IDENTIFIER,
-            position: 0,
-            isActive: true,
-            deletedAt: null,
-          },
-        ]
-      : []),
-    {
-      universalIdentifier: SYSTEM_GROUP_UNIVERSAL_IDENTIFIER,
-      position: 1,
-      isActive: true,
-      deletedAt: null,
-    },
-  ];
+  const groups = viewFieldGroups.map((viewFieldGroup) => ({
+    ...viewFieldGroup,
+    isActive: true,
+    deletedAt: null,
+  }));
 
   const viewFields = [
     {
@@ -184,13 +204,35 @@ describe('computeRecordPageViewFieldForExistingObject', () => {
     );
   });
 
-  it('should fall back to the last group when the view has no General group', () => {
+  it('should place a new app field at the end of the first non-System group when the view has no General group', () => {
     const result = computeRecordPageViewFieldForExistingObject({
       sourceFlatFieldMetadata: buildField({}),
       objectMetadataApplicationUniversalIdentifier:
         TWENTY_STANDARD_APPLICATION_UNIVERSAL_IDENTIFIER,
       recordPageViewUniversalIdentifier: RECORD_PAGE_VIEW_UNIVERSAL_IDENTIFIER,
-      ...buildFlatMaps({ hasGeneralGroup: false }),
+      ...buildFlatMaps({ viewFieldGroups: OPPORTUNITY_LIKE_GROUPS }),
+    });
+
+    expect(result?.viewFieldGroupUniversalIdentifier).toBe(
+      DEAL_GROUP_UNIVERSAL_IDENTIFIER,
+    );
+    expect(result?.position).toBe(0);
+  });
+
+  it('should fall back to the last group when System is the only group', () => {
+    const result = computeRecordPageViewFieldForExistingObject({
+      sourceFlatFieldMetadata: buildField({}),
+      objectMetadataApplicationUniversalIdentifier:
+        TWENTY_STANDARD_APPLICATION_UNIVERSAL_IDENTIFIER,
+      recordPageViewUniversalIdentifier: RECORD_PAGE_VIEW_UNIVERSAL_IDENTIFIER,
+      ...buildFlatMaps({
+        viewFieldGroups: [
+          {
+            universalIdentifier: SYSTEM_GROUP_UNIVERSAL_IDENTIFIER,
+            position: 1,
+          },
+        ],
+      }),
     });
 
     expect(result?.viewFieldGroupUniversalIdentifier).toBe(

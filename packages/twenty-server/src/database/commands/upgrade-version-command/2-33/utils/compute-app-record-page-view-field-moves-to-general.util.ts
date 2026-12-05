@@ -6,13 +6,18 @@ import {
 import { isDefined } from 'twenty-shared/utils';
 
 import { type AllFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/all-flat-entity-maps.type';
+import { findRecordPageAppFieldViewFieldGroup } from 'src/engine/metadata-modules/metadata-side-effect/handlers/utils/find-record-page-app-field-view-field-group.util';
 import { shouldPlaceFieldInRecordPageGeneralGroup } from 'src/engine/metadata-modules/metadata-side-effect/handlers/utils/should-place-field-in-record-page-general-group.util';
+import { type ViewFieldOverrides } from 'src/engine/metadata-modules/view-field/entities/view-field.entity';
 import { RECORD_PAGE_VIEW_FIELD_GROUP_NAMES } from 'src/engine/metadata-modules/view-field-group/constants/record-page-view-field-group-names.constant';
 
+// The target is General, or the first non-System group on record pages
+// without one (Opportunity: Deal).
 export type RecordPageViewFieldMoveToGeneral = {
   id: string;
   viewFieldGroupId: string;
   position: number;
+  overrides: ViewFieldOverrides | null;
 };
 
 type ActiveFlatEntity = {
@@ -24,6 +29,31 @@ const isActiveFlatEntity = <TFlatEntity extends ActiveFlatEntity>(
   flatEntity: TFlatEntity | undefined,
 ): flatEntity is TFlatEntity =>
   isDefined(flatEntity) && flatEntity.isActive && !isDefined(flatEntity.deletedAt);
+
+// The API serves overrides spread over the base, so a position override set
+// while the field sat in System would win over its new position in the target
+// group.
+const removePositionOverride = (
+  overrides: ViewFieldOverrides | null,
+): ViewFieldOverrides | null => {
+  if (!isDefined(overrides)) {
+    return null;
+  }
+
+  const { position: _position, ...remainingOverrides } = overrides;
+
+  return Object.keys(remainingOverrides).length > 0
+    ? remainingOverrides
+    : null;
+};
+
+const getEffectivePosition = ({
+  position,
+  overrides,
+}: {
+  position: number;
+  overrides: ViewFieldOverrides | null;
+}): number => overrides?.position ?? position;
 
 // Only engine-created view fields still sitting in System are moved: a user
 // move of an engine-created view field is recorded in its overrides, so a
@@ -63,24 +93,34 @@ export const computeAppRecordPageViewFieldMovesToGeneral = ({
       continue;
     }
 
-    const [generalFlatViewFieldGroup, systemFlatViewFieldGroup] = [
-      RECORD_PAGE_VIEW_FIELD_GROUP_NAMES.GENERAL,
-      RECORD_PAGE_VIEW_FIELD_GROUP_NAMES.SYSTEM,
-    ].map(
-      (name) =>
-        flatViewFieldGroupMaps.byUniversalIdentifier[
-          getSystemViewFieldGroupUniversalIdentifier({
-            objectMetadataApplicationUniversalIdentifier,
-            viewUniversalIdentifier: recordPageViewUniversalIdentifier,
-            name,
-          })
-        ],
-    );
+    const systemFlatViewFieldGroup =
+      flatViewFieldGroupMaps.byUniversalIdentifier[
+        getSystemViewFieldGroupUniversalIdentifier({
+          objectMetadataApplicationUniversalIdentifier,
+          viewUniversalIdentifier: recordPageViewUniversalIdentifier,
+          name: RECORD_PAGE_VIEW_FIELD_GROUP_NAMES.SYSTEM,
+        })
+      ];
 
-    if (
-      !isActiveFlatEntity(generalFlatViewFieldGroup) ||
-      !isActiveFlatEntity(systemFlatViewFieldGroup)
-    ) {
+    if (!isActiveFlatEntity(systemFlatViewFieldGroup)) {
+      continue;
+    }
+
+    const targetFlatViewFieldGroup = findRecordPageAppFieldViewFieldGroup({
+      activeFlatViewFieldGroups:
+        recordPageFlatView.viewFieldGroupUniversalIdentifiers
+          .map(
+            (viewFieldGroupUniversalIdentifier) =>
+              flatViewFieldGroupMaps.byUniversalIdentifier[
+                viewFieldGroupUniversalIdentifier
+              ],
+          )
+          .filter(isActiveFlatEntity),
+      objectMetadataApplicationUniversalIdentifier,
+      recordPageViewUniversalIdentifier,
+    });
+
+    if (!isDefined(targetFlatViewFieldGroup)) {
       continue;
     }
 
@@ -118,28 +158,32 @@ export const computeAppRecordPageViewFieldMovesToGeneral = ({
           shouldPlaceFieldInRecordPageGeneralGroup(flatFieldMetadata)
         );
       })
-      .sort((first, second) => first.position - second.position);
+      .sort(
+        (first, second) =>
+          getEffectivePosition(first) - getEffectivePosition(second),
+      );
 
-    let nextGeneralPosition =
+    let nextTargetPosition =
       recordPageFlatViewFields
         .filter(
           (flatViewField) =>
             flatViewField.viewFieldGroupUniversalIdentifier ===
-            generalFlatViewFieldGroup.universalIdentifier,
+            targetFlatViewFieldGroup.universalIdentifier,
         )
         .reduce(
           (maxPosition, flatViewField) =>
-            Math.max(maxPosition, flatViewField.position),
+            Math.max(maxPosition, getEffectivePosition(flatViewField)),
           -1,
         ) + 1;
 
     for (const flatViewField of flatViewFieldsToMove) {
       moves.push({
         id: flatViewField.id,
-        viewFieldGroupId: generalFlatViewFieldGroup.id,
-        position: nextGeneralPosition,
+        viewFieldGroupId: targetFlatViewFieldGroup.id,
+        position: nextTargetPosition,
+        overrides: removePositionOverride(flatViewField.overrides),
       });
-      nextGeneralPosition += 1;
+      nextTargetPosition += 1;
     }
   }
 
