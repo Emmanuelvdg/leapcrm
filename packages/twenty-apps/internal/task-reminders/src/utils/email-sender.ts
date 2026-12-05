@@ -5,20 +5,27 @@ import {
   executeWithRetry,
   isRateLimitError,
 } from 'src/utils/execute-with-retry';
+import {
+  type MetadataRequest,
+  postMetadataRequest,
+} from 'src/utils/post-metadata-request';
 
 export type SendEmail = (input: {
-  to: string;
+  recipientWorkspaceMemberId: string;
   content: EmailContent;
 }) => Promise<void>;
 
-type EmailingDomain = { id: string; domain: string; status: string };
-
-const getDomain = (address: string): string =>
-  address.slice(address.lastIndexOf('@') + 1).toLowerCase();
+const SEND_APPLICATION_EMAIL_MUTATION = `
+  mutation SendApplicationEmail($input: SendApplicationEmailInput!) {
+    sendApplicationEmail(input: $input) {
+      queuedEmailCount
+    }
+  }
+`;
 
 // A gateway timeout, a 5xx from a proxy or a dropped connection can come
-// after the provider accepted the email, so retrying could send it twice;
-// the next run retries a send that really failed. Rate limits and refused
+// after the server queued the email, so retrying could send it twice; the
+// next run retries a send that really failed. Rate limits and refused
 // connections happen before the server acts.
 export const isSendErrorRetryable = (error: unknown): boolean =>
   isRateLimitError(error) ||
@@ -26,58 +33,38 @@ export const isSendErrorRetryable = (error: unknown): boolean =>
     error instanceof Error ? error.message : String(error),
   );
 
-// Apps cannot reach the server's transactional mailer, so mail goes through
-// the workspace's verified emailing domain, the one supported send path an
-// app token can call.
-export const createEmailingDomainSender = async ({
-  client,
-  fromAddress,
+// The server resolves the address from the workspace member and sends from
+// its own transactional mailer, the one used for password resets.
+export const createApplicationEmailSender = ({
+  request = postMetadataRequest,
   deadlineAt,
 }: {
-  client: MetadataApiClient;
-  fromAddress: string;
+  request?: MetadataRequest;
   deadlineAt?: number;
-}): Promise<SendEmail> => {
-  const { getEmailingDomains } = (await executeWithRetry(
-    () =>
-      client.query({
-        getEmailingDomains: { id: true, domain: true, status: true },
-      }),
-    { deadlineAt },
-  )) as { getEmailingDomains: EmailingDomain[] };
-  const fromDomain = getDomain(fromAddress);
-  const emailingDomain = getEmailingDomains.find(
-    (domain) =>
-      domain.domain.toLowerCase() === fromDomain &&
-      domain.status === 'VERIFIED',
-  );
-
-  if (!emailingDomain) {
-    throw new Error(
-      `No verified emailing domain matches the sender ${fromAddress}. Verify ${fromDomain} as a sending domain under Settings > Communication > Emails, or change REMINDER_FROM_ADDRESS.`,
-    );
-  }
-
-  return async ({ to, content }) => {
-    await executeWithRetry(
+} = {}): SendEmail => {
+  return async ({ recipientWorkspaceMemberId, content }) => {
+    const { sendApplicationEmail } = (await executeWithRetry(
       () =>
-        client.mutation({
-          sendEmailViaEmailingDomain: {
-            __args: {
-              input: {
-                emailingDomainId: emailingDomain.id,
-                from: fromAddress,
-                to: [to],
-                subject: content.subject,
-                text: content.text,
-                html: content.html,
-              },
+        request({
+          query: SEND_APPLICATION_EMAIL_MUTATION,
+          variables: {
+            input: {
+              recipientWorkspaceMemberIds: [recipientWorkspaceMemberId],
+              subject: content.subject,
+              text: content.text,
+              html: content.html,
             },
-            messageId: true,
           },
         }),
       { deadlineAt, isRetryable: isSendErrorRetryable },
-    );
+    )) as { sendApplicationEmail: { queuedEmailCount: number } };
+
+    // The member left the workspace or has no email since it was read.
+    if (sendApplicationEmail.queuedEmailCount === 0) {
+      throw new Error(
+        `No email was queued for workspace member ${recipientWorkspaceMemberId}`,
+      );
+    }
   };
 };
 

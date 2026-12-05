@@ -7,7 +7,7 @@ import { SEND_DAILY_DIGEST_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER } from 'src/const
 import { appKeyValueStore } from 'src/utils/app-key-value-store';
 import { readDeliverySettings } from 'src/utils/delivery-settings';
 import {
-  createEmailingDomainSender,
+  createApplicationEmailSender,
   fetchWorkspaceBaseUrl,
 } from 'src/utils/email-sender';
 import { runDailyDigest } from 'src/utils/run-daily-digest';
@@ -18,10 +18,9 @@ const TIMEOUT_SECONDS = 300;
 const handler = async (): Promise<object> => {
   const deadlineAt = computeDeadlineAt({ timeoutSeconds: TIMEOUT_SECONDS });
   const settings = readDeliverySettings((name) => process.env[name]);
-  const fromAddress = settings.fromAddress;
 
-  if (!fromAddress) {
-    return { skipped: 'REMINDER_FROM_ADDRESS is not set' };
+  if (!settings.isDailyDigestEnabled) {
+    return { skipped: 'SEND_DAILY_DIGEST is off' };
   }
 
   const metadataClient = new MetadataApiClient();
@@ -29,12 +28,7 @@ const handler = async (): Promise<object> => {
   return runDailyDigest({
     client: new CoreApiClient(),
     store: appKeyValueStore,
-    getSendEmail: () =>
-      createEmailingDomainSender({
-        client: metadataClient,
-        fromAddress,
-        deadlineAt,
-      }),
+    sendEmail: createApplicationEmailSender({ deadlineAt }),
     baseUrl: await fetchWorkspaceBaseUrl({
       client: metadataClient,
       deadlineAt,

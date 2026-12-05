@@ -9,7 +9,8 @@ import {
   DEFAULT_TIME_ZONE,
   DEFAULT_TIME_ZONE_VARIABLE_NAME,
   DIGEST_HOUR_VARIABLE_NAME,
-  REMINDER_FROM_ADDRESS_VARIABLE_NAME,
+  SEND_DAILY_DIGEST_VARIABLE_NAME,
+  SEND_REMINDER_EMAILS_VARIABLE_NAME,
 } from 'src/constants/reminder-delivery';
 import { TASK_TYPE, type TaskType } from 'src/constants/task-type';
 import {
@@ -21,7 +22,8 @@ import {
   DIGEST_HOUR_VARIABLE_UNIVERSAL_IDENTIFIER,
   FOLLOW_UP_REMINDER_VARIABLE_UNIVERSAL_IDENTIFIER,
   MEETING_REMINDER_VARIABLE_UNIVERSAL_IDENTIFIER,
-  REMINDER_FROM_ADDRESS_VARIABLE_UNIVERSAL_IDENTIFIER,
+  SEND_DAILY_DIGEST_VARIABLE_UNIVERSAL_IDENTIFIER,
+  SEND_REMINDER_EMAILS_VARIABLE_UNIVERSAL_IDENTIFIER,
   SITE_VISIT_REMINDER_VARIABLE_UNIVERSAL_IDENTIFIER,
   TO_DO_REMINDER_VARIABLE_UNIVERSAL_IDENTIFIER,
 } from 'src/constants/universal-identifiers';
@@ -72,12 +74,20 @@ export default defineApplication({
       TO_DO_REMINDER_VARIABLE_UNIVERSAL_IDENTIFIER,
       'To-do',
     ),
-    [REMINDER_FROM_ADDRESS_VARIABLE_NAME]: {
-      universalIdentifier: REMINDER_FROM_ADDRESS_VARIABLE_UNIVERSAL_IDENTIFIER,
+    [SEND_REMINDER_EMAILS_VARIABLE_NAME]: {
+      universalIdentifier: SEND_REMINDER_EMAILS_VARIABLE_UNIVERSAL_IDENTIFIER,
       description:
-        'Sender of reminder and digest emails, e.g. reminders@mail.example.com. Its domain must be a verified emailing domain of the workspace. Leave empty to send no emails.',
-      type: FieldType.TEXT,
-      value: '',
+        'Email the assignee when a task reminder comes due. Turn off to stop reminder emails.',
+      type: FieldType.BOOLEAN,
+      value: true,
+      isSecret: false,
+    },
+    [SEND_DAILY_DIGEST_VARIABLE_NAME]: {
+      universalIdentifier: SEND_DAILY_DIGEST_VARIABLE_UNIVERSAL_IDENTIFIER,
+      description:
+        'Email each rep a daily digest of their tasks due today and overdue. Turn off to stop the digest for everyone.',
+      type: FieldType.BOOLEAN,
+      value: true,
       isSecret: false,
     },
     [DIGEST_HOUR_VARIABLE_NAME]: {

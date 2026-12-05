@@ -66,7 +66,7 @@ const withRetry = (
 export const runDailyDigest = async ({
   client,
   store: rawStore,
-  getSendEmail,
+  sendEmail,
   baseUrl,
   digestHour,
   defaultTimeZone,
@@ -75,9 +75,7 @@ export const runDailyDigest = async ({
 }: {
   client: CoreApiClient;
   store: KeyValueStore;
-  // The sender is only set up once someone is due, so most hourly runs cost
-  // two reads.
-  getSendEmail: () => Promise<SendEmail>;
+  sendEmail: SendEmail;
   baseUrl: string | null;
   digestHour: number;
   defaultTimeZone: string;
@@ -106,7 +104,6 @@ export const runDailyDigest = async ({
     return { ...EMPTY_RESULT, isComplete: fetchedMembers.isComplete };
   }
 
-  const sendEmail = await getSendEmail();
   const latestEndOfDay = new Date(
     Math.max(
       ...recipients.map((recipient) => recipient.endOfLocalDay.getTime()),
@@ -198,7 +195,7 @@ export const runDailyDigest = async ({
 
     try {
       await sendEmail({
-        to: recipient.member.userEmail,
+        recipientWorkspaceMemberId: recipient.member.id,
         content: buildDigestEmail({
           sections,
           recipient: recipient.member,

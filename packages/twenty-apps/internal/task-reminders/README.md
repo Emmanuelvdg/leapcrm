@@ -19,23 +19,21 @@
   - Changing the due time, the reminder or the assignee after the reminder went out clears **Reminder sent**, so the new reminder is sent (to the new assignee, if the reminder time is still inside the catch-up window below).
   - A task completed, rescheduled or reassigned while a run is sending is checked again as it is written, so no reminder goes out for a stale due time or to the previous assignee.
   - Late or skipped runs catch up: any reminder that came due in the last 60 minutes and was not sent goes out on the next run. Older ones are dropped, so an outage or a fresh install does not send a burst of stale reminders. Reminders set more than 7 days (10,080 minutes) before the due time are not sent.
-  - A failed send (for example a suppressed address) is retried on the next runs while it is inside those 60 minutes. A send that fails with a gateway timeout or a dropped connection is not retried within the run, because the email may already have gone out; the next run tries again.
+  - A failed send is retried on the next runs while it is inside those 60 minutes. A send that fails with a gateway timeout or a dropped connection is not retried within the run, because the email may already have been queued; the next run tries again.
 - **Daily digest.** Every rep with open tasks due today or overdue gets one email a day at 8:00 in their time zone (see [Time zones](#time-zones)), listing overdue tasks and tasks still due today, each linked to the task. A missed run is caught up during the next 3 hours. Reps with nothing due get no email. Each section shows up to 25 tasks.
 - **Digest opt-out.** The new **No daily task digest** field on workspace members turns the digest off for a member. Members cannot edit their own workspace member record, so every digest carries a "Stop these daily emails" link to a page where the rep turns the digest off, or back on, with one click. The link is signed for that member and cannot be used for anyone else. Admins can also tick the field on the member's record. Reminder emails are not affected.
 
 ## Setting up email
 
-Apps cannot use the server's own mailer (the one that sends password resets), so the emails go through the workspace's **emailing domain**, the domain used for email campaigns:
+Reminder and digest emails go through the server's own transactional mailer, the one that sends password resets and invitations: the app hands each email to the server, which queues it for the worker, and the worker sends it with the server's `EMAIL_DRIVER` (SMTP in production) from `EMAIL_FROM_NAME <EMAIL_FROM_ADDRESS>`. The app only names the workspace member; the server looks up their address, so the app cannot mail anyone outside the workspace.
 
-1. The server needs an emailing domain driver (`EMAILING_DOMAIN_DRIVER`, for example `RESEND` or `AWS_SES`), and the workspace needs the email group feature flag (`IS_EMAIL_GROUP_ENABLED`).
-2. In **Settings > Communication > Emails**, add a sending domain (for example `mail.example.com`) and verify it.
-3. In the app settings, set `REMINDER_FROM_ADDRESS` to an address on that domain, for example `reminders@mail.example.com`.
-4. In the app settings, set `DEFAULT_TIME_ZONE` to the time zone most of your reps work in, as an IANA name such as `Asia/Kolkata` or `Europe/Amsterdam`. This step is required in practice: see [Time zones](#time-zones).
+1. Make sure the server's email is configured (`EMAIL_DRIVER=SMTP` and the `EMAIL_SMTP_*` and `EMAIL_FROM_*` variables). If password reset emails arrive, this is done. The worker must be running, and the server must have the `sendApplicationEmail` mutation the app calls.
+2. In the app settings, set `DEFAULT_TIME_ZONE` to the time zone most of your reps work in, as an IANA name such as `Asia/Kolkata` or `Europe/Amsterdam`. This step is required in practice: see [Time zones](#time-zones).
 
-Until `REMINDER_FROM_ADDRESS` is set, the cron functions do nothing and no task is marked as reminded. Emails count against the workspace's email credits like campaign emails, and suppressed addresses are skipped.
+Emails are on as soon as the app is installed. Other settings:
 
-Other settings:
-
+- `SEND_REMINDER_EMAILS`: turn off to stop reminder emails. While off, no task is marked as reminded. Default on.
+- `SEND_DAILY_DIGEST`: turn off to stop the daily digest for everyone. Default on.
 - `DIGEST_HOUR`: hour of the day (0-23) the digest is sent in each rep's time zone. Default 8.
 
 ## Time zones
@@ -46,7 +44,7 @@ Links in the emails use the workspace's custom domain, or its subdomain URL when
 
 The "Stop these daily emails" link points at the app's route on the legacy `/s/` path (`<workspace URL>/s/task-reminders/digest-preference`). The server stops serving logic functions created on or after `LOGIC_FUNCTION_LEGACY_ROUTE_CUTOFF` on `/s/` when `PUBLIC_DOMAIN_URL` is also set; such functions are only reachable on the public domain. If your server sets both, check that the link opens after install; the app does not build public-domain links yet.
 
-The app's role has the **Workspace** settings permission, because the server guards emailing domains and sending with it. Its object permissions are limited to reading and updating tasks and workspace members, and reading task targets, people, companies and deals.
+The app's role has no settings permissions. Its object permissions are limited to reading and updating tasks and workspace members, and reading task targets, people, companies and deals. Sending through the server's mailer needs no permission: any installed app may email members of its own workspace.
 
 ## Where the fields show on a task
 

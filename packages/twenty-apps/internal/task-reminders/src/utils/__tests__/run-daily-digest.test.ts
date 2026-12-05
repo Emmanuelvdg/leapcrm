@@ -91,7 +91,7 @@ const run = ({
   runDailyDigest({
     client,
     store,
-    getSendEmail: async () => sendEmail,
+    sendEmail,
     baseUrl: 'https://acme.clicksy.ai',
     digestHour: 8,
     defaultTimeZone: 'UTC',
@@ -106,7 +106,7 @@ describe('runDailyDigest', () => {
     const result = await run({ store, sendEmail });
 
     expect(sendEmail).toHaveBeenCalledTimes(1);
-    expect(sendEmail.mock.calls[0][0].to).toBe('asha@example.com');
+    expect(sendEmail.mock.calls[0][0].recipientWorkspaceMemberId).toBe('asha');
     expect(sendEmail.mock.calls[0][0].content.subject).toBe(
       'Your tasks today: 1 due today, 1 overdue',
     );

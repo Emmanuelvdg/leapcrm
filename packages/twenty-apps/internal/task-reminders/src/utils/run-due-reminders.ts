@@ -206,16 +206,16 @@ const hasEmail = (
 
 export const runDueReminders = async ({
   client,
-  getSendEmail,
+  sendEmail,
   getBaseUrl,
   defaultTimeZone,
   now,
   deadlineAt,
 }: {
   client: CoreApiClient;
-  // The sender and the workspace URL cost metadata calls, so they are only
-  // set up once a reminder is due; most runs find none.
-  getSendEmail: () => Promise<SendEmail>;
+  sendEmail: SendEmail;
+  // The workspace URL costs a metadata call, so it is only read once a
+  // reminder is due; most runs find none.
   getBaseUrl: () => Promise<string | null>;
   defaultTimeZone: string;
   now: Date;
@@ -262,7 +262,6 @@ export const runDueReminders = async ({
     return result;
   }
 
-  const sendEmail = await getSendEmail();
   const baseUrl = await getBaseUrl();
 
   for (const batch of chunk(deliverableTasks, CLAIM_BATCH_SIZE)) {

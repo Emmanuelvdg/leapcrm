@@ -1,7 +1,6 @@
 import {
   defineApplicationRole,
   STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS,
-  SystemPermissionFlag,
 } from 'twenty-sdk/define';
 
 import {
@@ -58,7 +57,4 @@ export default defineApplicationRole({
       true,
     ),
   ],
-  // Reading the emailing domains and sending through one are guarded by the
-  // Workspace settings permission; it is the only send path an app can use.
-  permissionFlagUniversalIdentifiers: [SystemPermissionFlag.WORKSPACE],
 });

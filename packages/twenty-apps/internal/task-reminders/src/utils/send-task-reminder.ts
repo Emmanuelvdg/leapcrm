@@ -24,7 +24,7 @@ export const sendTaskReminder = async ({
   sendEmail,
 }: TaskReminderDelivery): Promise<void> => {
   await sendEmail({
-    to: recipient.userEmail,
+    recipientWorkspaceMemberId: recipient.id,
     content: buildReminderEmail({ task, recipient, timeZone, baseUrl }),
   });
 };

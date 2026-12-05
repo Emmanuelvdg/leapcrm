@@ -123,7 +123,7 @@ const createSendEmail = (implementation?: () => Promise<void>) =>
 const run = (client: CoreApiClient, sendEmail: SendEmail) =>
   runDueReminders({
     client,
-    getSendEmail: async () => sendEmail,
+    sendEmail,
     getBaseUrl: async () => 'https://acme.clicksy.ai',
     defaultTimeZone: 'UTC',
     now: NOW,
@@ -143,10 +143,9 @@ describe('runDueReminders', () => {
 
     const result = await run(client, sendEmail);
 
-    expect(sendEmail.mock.calls.map(([input]) => input.to)).toEqual([
-      'asha@example.com',
-      'asha@example.com',
-    ]);
+    expect(
+      sendEmail.mock.calls.map(([input]) => input.recipientWorkspaceMemberId),
+    ).toEqual(['member-1', 'member-1']);
     expect(mutation).toHaveBeenCalledTimes(1);
     expect(mutation.mock.calls[0][0].updateTasks.__args.filter).toEqual({
       id: { in: ['task-1', 'task-2'] },
@@ -177,22 +176,22 @@ describe('runDueReminders', () => {
     );
   });
 
-  it('does not set up the sender when nothing is due', async () => {
+  it('does not send or read the workspace URL when nothing is due', async () => {
     const { client } = createClient({
       tasks: [{ ...dueTask('task-1'), dueAt: '2026-12-06T10:00:00.000Z' }],
     });
-    const getSendEmail = vi.fn(async () => createSendEmail());
+    const sendEmail = createSendEmail();
     const getBaseUrl = vi.fn(async () => null);
 
     await runDueReminders({
       client,
-      getSendEmail,
+      sendEmail,
       getBaseUrl,
       defaultTimeZone: 'UTC',
       now: NOW,
     });
 
-    expect(getSendEmail).not.toHaveBeenCalled();
+    expect(sendEmail).not.toHaveBeenCalled();
     expect(getBaseUrl).not.toHaveBeenCalled();
   });
 
@@ -263,7 +262,9 @@ describe('runDueReminders', () => {
     await run(client, sendEmail);
 
     expect(sendEmail).toHaveBeenCalledTimes(1);
-    expect(sendEmail.mock.calls[0][0].to).toBe('ravi@example.com');
+    expect(sendEmail.mock.calls[0][0].recipientWorkspaceMemberId).toBe(
+      'member-3',
+    );
     expect(sendEmail.mock.calls[0][0].content.subject).toContain('Call Mehta');
     expect(sendEmail.mock.calls[0][0].content.subject).toContain('10:05');
   });

@@ -1,10 +1,10 @@
-import { type MetadataApiClient } from 'twenty-client-sdk/metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  createEmailingDomainSender,
+  createApplicationEmailSender,
   isSendErrorRetryable,
 } from 'src/utils/email-sender';
+import { type MetadataRequest } from 'src/utils/post-metadata-request';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -12,19 +12,7 @@ afterEach(() => {
 
 const CONTENT = { subject: 'Reminder', text: 'Hi', html: '<p>Hi</p>' };
 
-const createClient = (sendMutation: () => Promise<unknown>) => {
-  const query = vi.fn().mockResolvedValue({
-    getEmailingDomains: [
-      { id: 'domain-1', domain: 'mail.example.com', status: 'VERIFIED' },
-    ],
-  });
-  const mutation = vi.fn(sendMutation);
-
-  return {
-    client: { query, mutation } as unknown as MetadataApiClient,
-    mutation,
-  };
-};
+const QUEUED = { sendApplicationEmail: { queuedEmailCount: 1 } };
 
 describe('isSendErrorRetryable', () => {
   it('retries rate limits, which are rejected before anything is sent', () => {
@@ -37,7 +25,7 @@ describe('isSendErrorRetryable', () => {
     expect(isSendErrorRetryable(new Error('connect ECONNREFUSED'))).toBe(true);
   });
 
-  it('does not retry errors that can come after the email went out', () => {
+  it('does not retry errors that can come after the email was queued', () => {
     expect(isSendErrorRetryable(new Error('Gateway Timeout: '))).toBe(false);
     expect(isSendErrorRetryable(new Error('Bad Gateway: 502'))).toBe(false);
     expect(isSendErrorRetryable(new Error('Service Unavailable: 503'))).toBe(
@@ -48,45 +36,73 @@ describe('isSendErrorRetryable', () => {
   });
 });
 
-describe('createEmailingDomainSender', () => {
-  it('sends once when the gateway times out, so the email is not duplicated', async () => {
-    const error = new Error('Gateway Timeout: 504');
-    const { client, mutation } = createClient(async () => {
-      throw error;
+describe('createApplicationEmailSender', () => {
+  it('asks the server to email the workspace member, never an address', async () => {
+    const request = vi.fn<MetadataRequest>(async () => QUEUED);
+    const sendEmail = createApplicationEmailSender({ request });
+
+    await sendEmail({
+      recipientWorkspaceMemberId: 'member-1',
+      content: CONTENT,
     });
-    const sendEmail = await createEmailingDomainSender({
-      client,
-      fromAddress: 'reminders@mail.example.com',
+
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request.mock.calls[0][0].query).toContain('sendApplicationEmail');
+    expect(request.mock.calls[0][0].variables).toEqual({
+      input: {
+        recipientWorkspaceMemberIds: ['member-1'],
+        subject: 'Reminder',
+        text: 'Hi',
+        html: '<p>Hi</p>',
+      },
+    });
+  });
+
+  it('fails when the server queued nothing, so the send is not counted', async () => {
+    const sendEmail = createApplicationEmailSender({
+      request: async () => ({ sendApplicationEmail: { queuedEmailCount: 0 } }),
     });
 
     await expect(
-      sendEmail({ to: 'asha@example.com', content: CONTENT }),
+      sendEmail({ recipientWorkspaceMemberId: 'member-1', content: CONTENT }),
+    ).rejects.toThrow('No email was queued for workspace member member-1');
+  });
+
+  it('sends once when the gateway times out, so the email is not duplicated', async () => {
+    const error = new Error('Gateway Timeout: 504');
+    const request = vi.fn<MetadataRequest>(async () => {
+      throw error;
+    });
+    const sendEmail = createApplicationEmailSender({ request });
+
+    await expect(
+      sendEmail({ recipientWorkspaceMemberId: 'member-1', content: CONTENT }),
     ).rejects.toBe(error);
-    expect(mutation).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(1);
   });
 
   it('retries a rate-limited send', async () => {
     vi.useFakeTimers();
     let attempts = 0;
-    const { client, mutation } = createClient(async () => {
+    const request = vi.fn<MetadataRequest>(async () => {
       attempts += 1;
 
       if (attempts === 1) {
         throw new Error('Limit reached (500 tokens per 60000 ms)');
       }
 
-      return { sendEmailViaEmailingDomain: { messageId: 'message-1' } };
+      return QUEUED;
     });
-    const sendEmail = await createEmailingDomainSender({
-      client,
-      fromAddress: 'reminders@mail.example.com',
-    });
+    const sendEmail = createApplicationEmailSender({ request });
 
-    const promise = sendEmail({ to: 'asha@example.com', content: CONTENT });
+    const promise = sendEmail({
+      recipientWorkspaceMemberId: 'member-1',
+      content: CONTENT,
+    });
 
     await vi.advanceTimersByTimeAsync(16_000);
 
     await expect(promise).resolves.toBeUndefined();
-    expect(mutation).toHaveBeenCalledTimes(2);
+    expect(request).toHaveBeenCalledTimes(2);
   });
 });
