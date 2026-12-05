@@ -25,6 +25,35 @@ describe('isSendErrorRetryable', () => {
     expect(isSendErrorRetryable(new Error('connect ECONNREFUSED'))).toBe(true);
   });
 
+  it('retries a refused connection reported by native fetch', () => {
+    const refused = Object.assign(new Error('connect ECONNREFUSED'), {
+      code: 'ECONNREFUSED',
+    });
+
+    expect(
+      isSendErrorRetryable(
+        Object.assign(new TypeError('fetch failed'), { cause: refused }),
+      ),
+    ).toBe(true);
+    expect(
+      isSendErrorRetryable(
+        Object.assign(new TypeError('fetch failed'), {
+          // What Node raises when every resolved address refused.
+          cause: Object.assign(new Error(''), { errors: [refused, refused] }),
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isSendErrorRetryable(
+        Object.assign(new TypeError('fetch failed'), {
+          cause: Object.assign(new Error('read ECONNRESET'), {
+            code: 'ECONNRESET',
+          }),
+        }),
+      ),
+    ).toBe(false);
+  });
+
   it('does not retry errors that can come after the email was queued', () => {
     expect(isSendErrorRetryable(new Error('Gateway Timeout: '))).toBe(false);
     expect(isSendErrorRetryable(new Error('Bad Gateway: 502'))).toBe(false);

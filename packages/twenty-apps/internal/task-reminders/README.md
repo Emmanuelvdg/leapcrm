@@ -23,9 +23,15 @@
 - **Daily digest.** Every rep with open tasks due today or overdue gets one email a day at 8:00 in their time zone (see [Time zones](#time-zones)), listing overdue tasks and tasks still due today, each linked to the task. A missed run is caught up during the next 3 hours. Reps with nothing due get no email. Each section shows up to 25 tasks.
 - **Digest opt-out.** The new **No daily task digest** field on workspace members turns the digest off for a member. Members cannot edit their own workspace member record, so every digest carries a "Stop these daily emails" link to a page where the rep turns the digest off, or back on, with one click. The link is signed for that member and cannot be used for anyone else. Admins can also tick the field on the member's record. Reminder emails are not affected.
 
+## Server requirement
+
+This app only works on the clicksy.ai fork of the Twenty server, from the release that adds the `sendApplicationEmail` metadata mutation. Upstream Twenty does not have that mutation: the `"twenty": ">=2.26.0"` range in `package.json` only reflects the SDK features the app uses and does not mean an upstream 2.26+ server can send its emails. On a server without the mutation, the fields, views and default reminders still work, but every reminder and digest send fails with a GraphQL error naming `sendApplicationEmail`.
+
 ## Setting up email
 
-Reminder and digest emails go through the server's own transactional mailer, the one that sends password resets and invitations: the app hands each email to the server, which queues it for the worker, and the worker sends it with the server's `EMAIL_DRIVER` (SMTP in production) from `EMAIL_FROM_NAME <EMAIL_FROM_ADDRESS>`. The app only names the workspace member; the server looks up their address, so the app cannot mail anyone outside the workspace.
+Reminder and digest emails go through the server's own transactional mailer, the one that sends password resets and invitations: the app hands each email to the server, which queues it for the worker, and the worker sends it with the server's `EMAIL_DRIVER` (SMTP in production) from `EMAIL_FROM_ADDRESS`. The sender name is `Task reminders via <EMAIL_FROM_NAME>` (the app's name first), and the server adds a short footer saying the email was sent by the Task reminders app in the workspace, so reminders cannot be mistaken for the server's own password reset or invitation emails. The app only names the workspace member; the server looks up their address, so the app cannot mail anyone outside the workspace.
+
+The server caps each app at 500 recipients per hour per workspace. A send over the cap is rejected before anything is queued; the app retries it within the run if the cap refills in time, and otherwise on the next runs while the reminder is inside its catch-up window.
 
 1. Make sure the server's email is configured (`EMAIL_DRIVER=SMTP` and the `EMAIL_SMTP_*` and `EMAIL_FROM_*` variables). If password reset emails arrive, this is done. The worker must be running, and the server must have the `sendApplicationEmail` mutation the app calls.
 2. In the app settings, set `DEFAULT_TIME_ZONE` to the time zone most of your reps work in, as an IANA name such as `Asia/Kolkata` or `Europe/Amsterdam`. This step is required in practice: see [Time zones](#time-zones).
@@ -35,6 +41,15 @@ Emails are on as soon as the app is installed. Other settings:
 - `SEND_REMINDER_EMAILS`: turn off to stop reminder emails. While off, no task is marked as reminded. Default on.
 - `SEND_DAILY_DIGEST`: turn off to stop the daily digest for everyone. Default on.
 - `DIGEST_HOUR`: hour of the day (0-23) the digest is sent in each rep's time zone. Default 8.
+
+## Upgrading
+
+Emails are on by default, also for workspaces that installed an earlier version of the app without email set up. Right after the upgrade, the first runs send:
+
+- a reminder for every open task whose reminder came due in the last 60 minutes and was not sent yet;
+- the daily digest to reps whose digest hour passed within the last 3 hours today and who have not had one.
+
+To avoid that burst, turn off `SEND_REMINDER_EMAILS` and `SEND_DAILY_DIGEST` before upgrading and back on afterwards, or upgrade at a quiet hour. The server must be on the release described in [Server requirement](#server-requirement) before the app is upgraded.
 
 ## Time zones
 

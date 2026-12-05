@@ -23,15 +23,38 @@ const SEND_APPLICATION_EMAIL_MUTATION = `
   }
 `;
 
+const ECONNREFUSED_PATTERN = /\beconnrefused\b/i;
+
+// Native fetch reports a refused connection as "TypeError: fetch failed" and
+// keeps ECONNREFUSED on error.cause; with several resolved addresses the cause
+// is an AggregateError holding one refusal per address.
+const isConnectionRefused = (error: unknown): boolean => {
+  if (!(error instanceof Error)) {
+    return ECONNREFUSED_PATTERN.test(String(error));
+  }
+
+  if (ECONNREFUSED_PATTERN.test(error.message)) {
+    return true;
+  }
+
+  const { cause } = error as {
+    cause?: { code?: unknown; errors?: { code?: unknown }[] };
+  };
+
+  return (
+    cause?.code === 'ECONNREFUSED' ||
+    (Array.isArray(cause?.errors) &&
+      cause.errors.length > 0 &&
+      cause.errors.every((causeError) => causeError?.code === 'ECONNREFUSED'))
+  );
+};
+
 // A gateway timeout, a 5xx from a proxy or a dropped connection can come
 // after the server queued the email, so retrying could send it twice; the
 // next run retries a send that really failed. Rate limits and refused
 // connections happen before the server acts.
 export const isSendErrorRetryable = (error: unknown): boolean =>
-  isRateLimitError(error) ||
-  /\beconnrefused\b/i.test(
-    error instanceof Error ? error.message : String(error),
-  );
+  isRateLimitError(error) || isConnectionRefused(error);
 
 // The server resolves the address from the workspace member and sends from
 // its own transactional mailer, the one used for password resets.
