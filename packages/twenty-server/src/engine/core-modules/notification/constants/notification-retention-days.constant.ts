@@ -1,0 +1,1 @@
+export const NOTIFICATION_RETENTION_DAYS = 90;

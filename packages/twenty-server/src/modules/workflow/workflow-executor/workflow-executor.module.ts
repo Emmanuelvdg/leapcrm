@@ -18,6 +18,7 @@ import { IfElseActionModule } from 'src/modules/workflow/workflow-executor/workf
 import { IteratorActionModule } from 'src/modules/workflow/workflow-executor/workflow-actions/iterator/iterator-action.module';
 import { LogicFunctionActionModule } from 'src/modules/workflow/workflow-executor/workflow-actions/logic-function/logic-function-action.module';
 import { ApiConnectionCallActionModule } from 'src/modules/workflow/workflow-executor/workflow-actions/api-connection-call/api-connection-call-action.module';
+import { SendNotificationActionModule } from 'src/modules/workflow/workflow-executor/workflow-actions/send-notification/send-notification-action.module';
 import { McpToolCallActionModule } from 'src/modules/workflow/workflow-executor/workflow-actions/mcp-tool-call/mcp-tool-call-action.module';
 import { MailSenderActionModule } from 'src/modules/workflow/workflow-executor/workflow-actions/mail-sender/mail-sender-action.module';
 import { RecordCRUDActionModule } from 'src/modules/workflow/workflow-executor/workflow-actions/record-crud/record-crud-action.module';
@@ -44,6 +45,7 @@ import { WorkflowRunModule } from 'src/modules/workflow/workflow-runner/workflow
     HttpRequestActionModule,
     McpToolCallActionModule,
     ApiConnectionCallActionModule,
+    SendNotificationActionModule,
     MailSenderActionModule,
     CreateCalendarEventActionModule,
     MetricsModule,

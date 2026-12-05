@@ -21,6 +21,7 @@ import { McpToolCallWorkflowAction } from 'src/modules/workflow/workflow-executo
 import { LogicFunctionWorkflowAction } from 'src/modules/workflow/workflow-executor/workflow-actions/logic-function/logic-function.workflow-action';
 import { DraftEmailWorkflowAction } from 'src/modules/workflow/workflow-executor/workflow-actions/mail-sender/draft-email.workflow-action';
 import { SendEmailWorkflowAction } from 'src/modules/workflow/workflow-executor/workflow-actions/mail-sender/send-email.workflow-action';
+import { SendNotificationWorkflowAction } from 'src/modules/workflow/workflow-executor/workflow-actions/send-notification/send-notification.workflow-action';
 import { CreateRecordWorkflowAction } from 'src/modules/workflow/workflow-executor/workflow-actions/record-crud/create-record.workflow-action';
 import { DeleteRecordWorkflowAction } from 'src/modules/workflow/workflow-executor/workflow-actions/record-crud/delete-record.workflow-action';
 import { FindRecordsWorkflowAction } from 'src/modules/workflow/workflow-executor/workflow-actions/record-crud/find-records.workflow-action';
@@ -48,6 +49,7 @@ export class WorkflowActionFactory {
     private readonly mcpToolCallWorkflowAction: McpToolCallWorkflowAction,
     private readonly apiConnectionCallWorkflowAction: ApiConnectionCallWorkflowAction,
     private readonly sendEmailWorkflowAction: SendEmailWorkflowAction,
+    private readonly sendNotificationWorkflowAction: SendNotificationWorkflowAction,
     private readonly draftEmailWorkflowAction: DraftEmailWorkflowAction,
     private readonly createCalendarEventWorkflowAction: CreateCalendarEventWorkflowAction,
     private readonly aiAgentWorkflowAction: AiAgentWorkflowAction,
@@ -63,6 +65,8 @@ export class WorkflowActionFactory {
         return this.logicFunctionWorkflowAction;
       case WorkflowActionType.SEND_EMAIL:
         return this.sendEmailWorkflowAction;
+      case WorkflowActionType.SEND_NOTIFICATION:
+        return this.sendNotificationWorkflowAction;
       case WorkflowActionType.DRAFT_EMAIL:
         return this.draftEmailWorkflowAction;
       case WorkflowActionType.CREATE_CALENDAR_EVENT:

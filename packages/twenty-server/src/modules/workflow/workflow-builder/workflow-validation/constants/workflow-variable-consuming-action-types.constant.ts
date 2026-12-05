@@ -7,5 +7,6 @@ export const WORKFLOW_VARIABLE_CONSUMING_ACTION_TYPES =
     WorkflowActionType.CODE,
     WorkflowActionType.LOGIC_FUNCTION,
     WorkflowActionType.SEND_EMAIL,
+    WorkflowActionType.SEND_NOTIFICATION,
     ...WORKFLOW_RECORD_CRUD_ACTION_TYPES,
   ]);

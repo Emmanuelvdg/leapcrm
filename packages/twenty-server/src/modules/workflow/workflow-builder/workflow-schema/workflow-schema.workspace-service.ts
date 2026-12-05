@@ -96,6 +96,9 @@ export class WorkflowSchemaWorkspaceService {
       case WorkflowActionType.SEND_EMAIL: {
         return this.computeSendEmailActionOutputSchema();
       }
+      case WorkflowActionType.SEND_NOTIFICATION: {
+        return this.computeSendNotificationActionOutputSchema();
+      }
       case WorkflowActionType.CREATE_RECORD:
       case WorkflowActionType.UPDATE_RECORD:
       case WorkflowActionType.DELETE_RECORD:
@@ -379,6 +382,23 @@ export class WorkflowSchemaWorkspaceService {
       );
 
     return generateFakeObjectRecord({ objectMetadataInfo });
+  }
+
+  private computeSendNotificationActionOutputSchema(): OutputSchema {
+    return {
+      notificationIds: {
+        isLeaf: true,
+        type: 'array',
+        label: 'Notification IDs',
+        value: 'Returns an array of notification ids',
+      },
+      recipientWorkspaceMemberIds: {
+        isLeaf: true,
+        type: 'array',
+        label: 'Recipient workspace member IDs',
+        value: 'Returns an array of workspace member ids',
+      },
+    };
   }
 
   private computeSendEmailActionOutputSchema(): OutputSchema {

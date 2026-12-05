@@ -17,6 +17,7 @@ import { workflowLogicFunctionActionSchema } from './logic-function-action-schem
 import { workflowMcpToolCallActionSchema } from './mcp-tool-call-action-schema';
 import { workflowPickRecordActionSchema } from './pick-record-action-schema';
 import { workflowSendEmailActionSchema } from './send-email-action-schema';
+import { workflowSendNotificationActionSchema } from './send-notification-action-schema';
 import { workflowUpdateRecordActionSchema } from './update-record-action-schema';
 import { workflowUpsertRecordActionSchema } from './upsert-record-action-schema';
 import { workflowDelayActionSchema } from './workflow-delay-action-schema';
@@ -25,6 +26,7 @@ export const workflowActionSchema = z.discriminatedUnion('type', [
   workflowCodeActionSchema,
   workflowLogicFunctionActionSchema,
   workflowSendEmailActionSchema,
+  workflowSendNotificationActionSchema,
   workflowDraftEmailActionSchema,
   workflowCreateCalendarEventActionSchema,
   workflowCreateRecordActionSchema,
