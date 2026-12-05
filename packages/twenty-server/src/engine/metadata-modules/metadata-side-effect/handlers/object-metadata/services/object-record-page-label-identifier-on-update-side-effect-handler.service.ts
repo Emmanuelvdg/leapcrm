@@ -110,6 +110,8 @@ export class ObjectRecordPageLabelIdentifierOnUpdateSideEffectHandlerService ext
     const previousLabelIdentifierFlatViewFieldToCreate =
       this.buildRestoredPreviousLabelIdentifierViewField({
         previousLabelIdentifierFieldMetadataUniversalIdentifier,
+        objectMetadataApplicationUniversalIdentifier:
+          updatedFlatObjectMetadata.applicationUniversalIdentifier,
         recordPageViewUniversalIdentifier,
         recordPageFlatViewFields,
         allFlatEntityOperationRecordByMetadataName,
@@ -154,12 +156,14 @@ export class ObjectRecordPageLabelIdentifierOnUpdateSideEffectHandlerService ext
 
   private buildRestoredPreviousLabelIdentifierViewField({
     previousLabelIdentifierFieldMetadataUniversalIdentifier,
+    objectMetadataApplicationUniversalIdentifier,
     recordPageViewUniversalIdentifier,
     recordPageFlatViewFields,
     allFlatEntityOperationRecordByMetadataName,
     relatedFlatEntityMaps,
   }: {
     previousLabelIdentifierFieldMetadataUniversalIdentifier: string | null;
+    objectMetadataApplicationUniversalIdentifier: string;
     recordPageViewUniversalIdentifier: string;
     recordPageFlatViewFields: UniversalFlatViewField[];
     allFlatEntityOperationRecordByMetadataName: BuildSideEffectsArgs<'objectMetadata'>['allFlatEntityOperationRecordByMetadataName'];
@@ -202,6 +206,7 @@ export class ObjectRecordPageLabelIdentifierOnUpdateSideEffectHandlerService ext
 
     return computeRecordPageViewFieldForExistingObject({
       sourceFlatFieldMetadata: previousLabelIdentifierFlatFieldMetadata,
+      objectMetadataApplicationUniversalIdentifier,
       recordPageViewUniversalIdentifier,
       flatViewMaps: relatedFlatEntityMaps.flatViewMaps,
       flatViewFieldMaps: relatedFlatEntityMaps.flatViewFieldMaps,
