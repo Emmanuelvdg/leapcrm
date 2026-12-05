@@ -1,7 +1,10 @@
 import { type MetadataApiClient } from 'twenty-client-sdk/metadata';
 
 import { type EmailContent } from 'src/utils/build-task-emails';
-import { executeWithRetry } from 'src/utils/execute-with-retry';
+import {
+  executeWithRetry,
+  isRateLimitError,
+} from 'src/utils/execute-with-retry';
 
 export type SendEmail = (input: {
   to: string;
@@ -12,6 +15,16 @@ type EmailingDomain = { id: string; domain: string; status: string };
 
 const getDomain = (address: string): string =>
   address.slice(address.lastIndexOf('@') + 1).toLowerCase();
+
+// A gateway timeout, a 5xx from a proxy or a dropped connection can come
+// after the provider accepted the email, so retrying could send it twice;
+// the next run retries a send that really failed. Rate limits and refused
+// connections happen before the server acts.
+export const isSendErrorRetryable = (error: unknown): boolean =>
+  isRateLimitError(error) ||
+  /\beconnrefused\b/i.test(
+    error instanceof Error ? error.message : String(error),
+  );
 
 // Apps cannot reach the server's transactional mailer, so mail goes through
 // the workspace's verified emailing domain, the one supported send path an
@@ -63,7 +76,7 @@ export const createEmailingDomainSender = async ({
             messageId: true,
           },
         }),
-      { deadlineAt },
+      { deadlineAt, isRetryable: isSendErrorRetryable },
     );
   };
 };

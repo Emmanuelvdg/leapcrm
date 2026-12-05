@@ -89,6 +89,9 @@ export const buildReminderEmail = ({
 
   const details: [string, string][] = [
     ['Due', dueAt],
+    // The short zone name alone ("GMT+5:30", "UTC") is easy to misread when
+    // the rep's profile follows the browser and the workspace default is used.
+    ['Time zone', timeZone],
     ...(typeLabel ? ([['Type', typeLabel]] as [string, string][]) : []),
     ...(linkedRecords.length > 0
       ? ([['Linked to', linkedRecords.join(', ')]] as [string, string][])
@@ -210,6 +213,8 @@ export const buildDigestEmail = ({
     '',
     `Your tasks for today: ${summary}.`,
     ...textSections,
+    '',
+    `Times are in ${timeZone}.`,
     ...(preferenceUrl ? ['', `Stop these daily emails: ${preferenceUrl}`] : []),
   ].join('\n');
 
@@ -237,6 +242,7 @@ export const buildDigestEmail = ({
     `<p style="margin:0 0 12px;">${escapeHtml(greeting(recipient))}</p>` +
       `<p style="margin:0;">Your tasks for today: <strong>${escapeHtml(summary)}</strong>.</p>` +
       htmlSections +
+      `<p style="margin:16px 0 0;font-size:13px;color:#6b7280;">Times are in ${escapeHtml(timeZone)}.</p>` +
       (preferenceUrl
         ? `<p style="margin:24px 0 0;font-size:12px;color:#6b7280;"><a href="${escapeHtml(preferenceUrl)}" style="color:#6b7280;">Stop these daily emails</a></p>`
         : ''),

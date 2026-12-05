@@ -90,16 +90,91 @@ describe('selectDueReminders', () => {
   });
 });
 
-describe('buildDueReminderFilter', () => {
-  it('reads unsent open reminders due between the lookback and the largest offset', () => {
-    const filter = buildDueReminderFilter(NOW) as { and: unknown[] };
+// Evaluates the subset of the GraphQL filter syntax the reminder filter uses.
+const matchesFilter = (
+  record: Record<string, unknown>,
+  filter: Record<string, unknown>,
+): boolean =>
+  Object.entries(filter).every(([key, condition]) => {
+    if (key === 'and') {
+      return (condition as Record<string, unknown>[]).every((part) =>
+        matchesFilter(record, part),
+      );
+    }
 
-    expect(filter.and).toContainEqual({ reminderSentAt: { is: 'NULL' } });
-    expect(filter.and).toContainEqual({
-      dueAt: { gte: '2026-12-05T09:00:00.000Z' },
-    });
-    expect(filter.and).toContainEqual({
-      dueAt: { lte: '2026-12-12T10:00:00.000Z' },
-    });
+    if (key === 'or') {
+      return (condition as Record<string, unknown>[]).some((part) =>
+        matchesFilter(record, part),
+      );
+    }
+
+    const value = record[key] as string | number | null | undefined;
+
+    return Object.entries(condition as Record<string, unknown>).every(
+      ([operator, operand]) => {
+        const isNull = value === null || value === undefined;
+        const comparable = (input: unknown) =>
+          key === 'dueAt' ? Date.parse(String(input)) : Number(input);
+
+        switch (operator) {
+          case 'is':
+            return operand === 'NULL' ? isNull : !isNull;
+          case 'neq':
+            return value !== operand;
+          case 'gte':
+            return !isNull && comparable(value) >= comparable(operand);
+          case 'gt':
+            return !isNull && comparable(value) > comparable(operand);
+          case 'lte':
+            return !isNull && comparable(value) <= comparable(operand);
+          default:
+            throw new Error(`Unsupported operator ${operator}`);
+        }
+      },
+    );
+  });
+
+describe('buildDueReminderFilter', () => {
+  const filter = buildDueReminderFilter(NOW);
+
+  it('reads every reminder the selection would pick, however late within the lookback', () => {
+    for (const reminderMinutesBefore of [0, 15, 60, 61, 1440, 1441, 10080]) {
+      for (const minutesAgo of [0, 30, 60]) {
+        const dueAt = new Date(
+          NOW.getTime() + (reminderMinutesBefore - minutesAgo) * 60_000,
+        ).toISOString();
+        const candidate = task({ dueAt, reminderMinutesBefore });
+
+        expect(selectedIds([candidate])).toEqual(['task-1']);
+        expect(matchesFilter(candidate, filter)).toBe(true);
+      }
+    }
+  });
+
+  it('does not read short reminders on tasks due days from now', () => {
+    expect(
+      matchesFilter(
+        task({ dueAt: '2026-12-07T10:00:00.000Z', reminderMinutesBefore: 15 }),
+        filter,
+      ),
+    ).toBe(false);
+  });
+
+  it('does not read reminders already sent or longer than the largest offset', () => {
+    expect(
+      matchesFilter(
+        task({ reminderSentAt: '2026-12-05T09:50:00.000Z' }),
+        filter,
+      ),
+    ).toBe(false);
+    expect(
+      matchesFilter(
+        task({
+          dueAt: '2026-12-12T10:01:00.000Z',
+          reminderMinutesBefore: 10081,
+        }),
+        filter,
+      ),
+    ).toBe(false);
   });
 });

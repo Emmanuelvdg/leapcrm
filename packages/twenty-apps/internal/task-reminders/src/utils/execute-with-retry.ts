@@ -17,6 +17,9 @@ const RETRYABLE_ERROR_PATTERN =
 const APPLICATION_RATE_LIMIT_PATTERN =
   /limit reached \((\d+) tokens? per (\d+) ?ms\)/i;
 
+const HTTP_RATE_LIMIT_PATTERN =
+  /\b(429|1015|too many requests|rate ?limit\w*)\b/i;
+
 // A quarter of the window refills a quarter of the bucket, enough for the
 // next requests even when other workspaces share it.
 const RATE_LIMIT_WINDOW_FRACTION_PER_ATTEMPT = 0.25;
@@ -26,6 +29,17 @@ const sleep = (durationMs: number): Promise<void> =>
 
 const getErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
+
+// A rate-limited request is rejected before the server acts on it, so it is
+// safe to repeat even a call that must not run twice.
+export const isRateLimitError = (error: unknown): boolean => {
+  const message = getErrorMessage(error);
+
+  return (
+    APPLICATION_RATE_LIMIT_PATTERN.test(message) ||
+    HTTP_RATE_LIMIT_PATTERN.test(message)
+  );
+};
 
 const parseRetryAfterMs = (error: unknown): number | undefined => {
   const match = getErrorMessage(error).match(/"retry_after"\s*:\s*(\d+)/);
@@ -75,16 +89,23 @@ export const getRetryDelayMs = ({
 
 // deadlineAt (epoch ms) keeps retries inside the logic function's timeout:
 // a wait is shortened to end by then, and the error is rethrown when too
-// little time is left for another attempt.
+// little time is left for another attempt. isRetryable narrows the retried
+// errors for calls that must not run twice.
 export const executeWithRetry = async <TResult>(
   execute: () => TResult,
-  { deadlineAt }: { deadlineAt?: number } = {},
+  {
+    deadlineAt,
+    isRetryable,
+  }: { deadlineAt?: number; isRetryable?: (error: unknown) => boolean } = {},
 ): Promise<Awaited<TResult>> => {
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await execute();
     } catch (error) {
-      const retryDelayMs = getRetryDelayMs({ error, attempt });
+      const retryDelayMs =
+        isRetryable === undefined || isRetryable(error)
+          ? getRetryDelayMs({ error, attempt })
+          : null;
 
       if (attempt >= MAX_ATTEMPTS || retryDelayMs === null) {
         throw error;

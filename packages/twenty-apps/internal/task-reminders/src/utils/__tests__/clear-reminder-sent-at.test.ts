@@ -2,7 +2,7 @@ import { type CoreApiClient } from 'twenty-client-sdk/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  clearReminderSentAtOnReminderTimeChange,
+  clearReminderSentAtOnReminderChange,
   hasReminderTimeChanged,
   shouldClearReminderSentAt,
 } from 'src/utils/clear-reminder-sent-at';
@@ -68,14 +68,14 @@ describe('shouldClearReminderSentAt', () => {
   });
 });
 
-describe('clearReminderSentAtOnReminderTimeChange', () => {
+describe('clearReminderSentAtOnReminderChange', () => {
   it('clears reminderSentAt when the due date changes, only while it is unchanged since read', async () => {
     const { client, mutation } = createClient({
       id: 'task-1',
       reminderSentAt: '2026-12-05T09:45:00.000Z',
     });
 
-    const cleared = await clearReminderSentAtOnReminderTimeChange({
+    const cleared = await clearReminderSentAtOnReminderChange({
       client,
       taskId: 'task-1',
       before,
@@ -102,7 +102,7 @@ describe('clearReminderSentAtOnReminderTimeChange', () => {
       reminderSentAt: '2026-12-05T09:45:00.000Z',
     });
 
-    await clearReminderSentAtOnReminderTimeChange({
+    await clearReminderSentAtOnReminderChange({
       client,
       taskId: 'task-1',
       before,
@@ -119,7 +119,7 @@ describe('clearReminderSentAtOnReminderTimeChange', () => {
       reminderSentAt: null,
     });
 
-    await clearReminderSentAtOnReminderTimeChange({
+    await clearReminderSentAtOnReminderChange({
       client,
       taskId: 'task-1',
       before,
@@ -127,5 +127,65 @@ describe('clearReminderSentAtOnReminderTimeChange', () => {
     });
 
     expect(mutation).not.toHaveBeenCalled();
+  });
+
+  it('re-arms the reminder for the new assignee when a task is reassigned after it was sent', async () => {
+    const { client, mutation } = createClient({
+      id: 'task-1',
+      reminderSentAt: '2026-12-05T09:45:00.000Z',
+    });
+
+    const cleared = await clearReminderSentAtOnReminderChange({
+      client,
+      taskId: 'task-1',
+      before: { ...before, assigneeId: 'member-1' },
+      after: {
+        ...before,
+        assigneeId: 'member-2',
+        updatedAt: '2026-12-05T09:50:00.000Z',
+      },
+    });
+
+    expect(cleared).toBe(true);
+    expect(mutation.mock.calls[0][0].updateTasks.__args.data).toEqual({
+      reminderSentAt: null,
+    });
+  });
+
+  it('keeps a reminder sent to the new assignee after the reassignment', async () => {
+    const { client, mutation } = createClient({
+      id: 'task-1',
+      reminderSentAt: '2026-12-05T09:55:00.000Z',
+    });
+
+    const cleared = await clearReminderSentAtOnReminderChange({
+      client,
+      taskId: 'task-1',
+      before: { ...before, assigneeId: 'member-1' },
+      after: {
+        ...before,
+        assigneeId: 'member-2',
+        updatedAt: '2026-12-05T09:50:00.000Z',
+      },
+    });
+
+    expect(cleared).toBe(false);
+    expect(mutation).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when the assignee and reminder time are unchanged', async () => {
+    const { client, query } = createClient({
+      id: 'task-1',
+      reminderSentAt: '2026-12-05T09:45:00.000Z',
+    });
+
+    await clearReminderSentAtOnReminderChange({
+      client,
+      taskId: 'task-1',
+      before: { ...before, assigneeId: 'member-1' },
+      after: { ...before, assigneeId: 'member-1' },
+    });
+
+    expect(query).not.toHaveBeenCalled();
   });
 });

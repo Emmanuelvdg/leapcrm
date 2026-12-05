@@ -36,28 +36,42 @@ export const computeReminderAt = ({
     : new Date(dueAtMs - reminderMinutesBefore * MINUTE_MS);
 };
 
+// Most reminders are minutes before the due time, so reading every task due
+// in the next week for them would be wasteful. Tasks are read per offset
+// band instead, each with the due-date window its offsets allow.
+const REMINDER_OFFSET_BANDS_MINUTES: [number, number][] = [
+  [0, 60],
+  [60, 24 * 60],
+  [24 * 60, MAX_REMINDER_MINUTES_BEFORE],
+];
+
+const toIsoString = (now: Date, offsetMinutes: number): string =>
+  new Date(now.getTime() + offsetMinutes * MINUTE_MS).toISOString();
+
 // The reminder time is computed, so the server can only narrow by due date:
-// a reminder time inside [now - lookback, now] needs a due date inside
-// [now - lookback, now + the largest offset].
+// an offset m inside (low, high] with a reminder time inside
+// [now - lookback, now] needs a due date inside
+// [now - lookback + low, now + high].
 export const buildDueReminderFilter = (now: Date): Record<string, unknown> => ({
   and: [
     OPEN_TASK_FILTER,
     { reminderSentAt: { is: 'NULL' } },
-    { reminderMinutesBefore: { is: 'NOT_NULL' } },
     { assigneeId: { is: 'NOT_NULL' } },
     {
-      dueAt: {
-        gte: new Date(
-          now.getTime() - REMINDER_LOOKBACK_MINUTES * MINUTE_MS,
-        ).toISOString(),
-      },
-    },
-    {
-      dueAt: {
-        lte: new Date(
-          now.getTime() + MAX_REMINDER_MINUTES_BEFORE * MINUTE_MS,
-        ).toISOString(),
-      },
+      or: REMINDER_OFFSET_BANDS_MINUTES.map(([low, high], index) => ({
+        and: [
+          index === 0
+            ? { reminderMinutesBefore: { gte: low } }
+            : { reminderMinutesBefore: { gt: low } },
+          { reminderMinutesBefore: { lte: high } },
+          {
+            dueAt: {
+              gte: toIsoString(now, low - REMINDER_LOOKBACK_MINUTES),
+            },
+          },
+          { dueAt: { lte: toIsoString(now, high) } },
+        ],
+      })),
     },
   ],
 });

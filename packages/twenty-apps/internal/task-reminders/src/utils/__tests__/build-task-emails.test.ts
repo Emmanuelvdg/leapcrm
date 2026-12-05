@@ -78,6 +78,19 @@ describe('buildReminderEmail', () => {
 
     expect(withoutLink.text).not.toContain('Open the task');
   });
+
+  it('labels the due time with its time zone so a UTC time is not misread', () => {
+    const inUtc = buildReminderEmail({
+      task: TASK,
+      recipient: RECIPIENT,
+      timeZone: 'UTC',
+      baseUrl: null,
+    });
+
+    expect(inUtc.subject).toMatch(/10:30\s?AM UTC/);
+    expect(inUtc.text).toContain('Time zone: UTC');
+    expect(email.text).toContain('Time zone: Asia/Kolkata');
+  });
 });
 
 describe('buildDigestEmail', () => {
@@ -106,6 +119,11 @@ describe('buildDigestEmail', () => {
   it('caps a long section and points to the views for the rest', () => {
     expect(email.text).toContain('...and 2 more in the Agenda views.');
     expect(email.text).not.toContain('Overdue 26');
+  });
+
+  it('says which time zone the times are in', () => {
+    expect(email.text).toContain('Times are in Asia/Kolkata.');
+    expect(email.html).toContain('Times are in Asia/Kolkata.');
   });
 
   it('carries the link to stop the digest', () => {

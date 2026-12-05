@@ -4,6 +4,7 @@ import { type SendEmail } from 'src/utils/email-sender';
 import { executeWithRetry } from 'src/utils/execute-with-retry';
 import {
   buildDueReminderFilter,
+  isReminderDue,
   selectDueReminders,
 } from 'src/utils/select-due-reminders';
 import { sendTaskReminder } from 'src/utils/send-task-reminder';
@@ -31,42 +32,54 @@ export type DueRemindersResult = {
   isComplete: boolean;
 };
 
-const REMINDER_TASK_SELECTION = {
+// Linked records are only read for the few tasks actually reminded.
+const SCAN_TASK_SELECTION = {
+  id: true,
+  dueAt: true,
+  status: true,
+  reminderMinutesBefore: true,
+  reminderSentAt: true,
+  assigneeId: true,
+};
+
+const CLAIMED_TASK_SELECTION = {
   id: true,
   title: true,
   dueAt: true,
   status: true,
   taskType: true,
   reminderMinutesBefore: true,
-  reminderSentAt: true,
   assigneeId: true,
-  taskTargets: TASK_TARGET_SELECTION,
 };
 
-const updateTasks = async ({
+const updateTasks = async <TNode extends { id: string }>({
   client,
   filter,
   data,
+  selection,
   deadlineAt,
 }: {
   client: CoreApiClient;
   filter: Record<string, unknown>;
   data: Record<string, unknown>;
+  selection: Record<string, unknown>;
   deadlineAt?: number;
-}): Promise<string[]> => {
+}): Promise<TNode[]> => {
   const response = (await executeWithRetry(
     () =>
       client.mutation({
-        updateTasks: { __args: { data, filter }, id: true },
+        updateTasks: { __args: { data, filter }, ...selection },
       } as Parameters<CoreApiClient['mutation']>[0]),
     { deadlineAt },
-  )) as { updateTasks?: { id: string }[] | null };
+  )) as { updateTasks?: TNode[] | null };
 
-  return (response.updateTasks ?? []).map((task) => task.id);
+  return response.updateTasks ?? [];
 };
 
 // Marking before sending, and only where reminderSentAt is still empty,
-// means two overlapping runs never both send the same reminder.
+// means two overlapping runs never both send the same reminder. The claim
+// returns the task as it was written, so a task completed or rescheduled
+// since the scan is caught before anything is sent.
 const claimTasks = ({
   client,
   taskIds,
@@ -78,10 +91,11 @@ const claimTasks = ({
   claimedAt: string;
   deadlineAt?: number;
 }) =>
-  updateTasks({
+  updateTasks<ReminderTaskNode>({
     client,
     filter: { id: { in: taskIds }, reminderSentAt: { is: 'NULL' } },
     data: { reminderSentAt: claimedAt },
+    selection: CLAIMED_TASK_SELECTION,
     deadlineAt,
   });
 
@@ -107,6 +121,7 @@ const releaseTasks = async ({
       client,
       filter: { id: { in: taskIds }, reminderSentAt: { eq: claimedAt } },
       data: { reminderSentAt: null },
+      selection: { id: true },
       deadlineAt,
     });
   } catch (error) {
@@ -144,6 +159,46 @@ export const fetchMembersByIds = async ({
   return members;
 };
 
+// The email still goes out without the linked records when they cannot be
+// read.
+const fetchTaskTargetsByTaskId = async ({
+  client,
+  taskIds,
+  deadlineAt,
+}: {
+  client: CoreApiClient;
+  taskIds: string[];
+  deadlineAt?: number;
+}): Promise<Map<string, ReminderTaskNode['taskTargets']>> => {
+  const targets = new Map<string, ReminderTaskNode['taskTargets']>();
+
+  if (taskIds.length === 0) {
+    return targets;
+  }
+
+  try {
+    const { nodes } = await fetchAllRecords<
+      Pick<ReminderTaskNode, 'id' | 'taskTargets'>
+    >({
+      client,
+      connectionName: 'tasks',
+      filter: { id: { in: taskIds } },
+      selection: { id: true, taskTargets: TASK_TARGET_SELECTION },
+      deadlineAt,
+    });
+
+    for (const task of nodes) {
+      targets.set(task.id, task.taskTargets);
+    }
+  } catch (error) {
+    console.warn(
+      `Task reminders could not read the records linked to ${taskIds.length} tasks: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+
+  return targets;
+};
+
 const hasEmail = (
   member: WorkspaceMemberNode | undefined,
 ): member is WorkspaceMemberNode & { userEmail: string } =>
@@ -151,15 +206,17 @@ const hasEmail = (
 
 export const runDueReminders = async ({
   client,
-  sendEmail,
-  baseUrl,
+  getSendEmail,
+  getBaseUrl,
   defaultTimeZone,
   now,
   deadlineAt,
 }: {
   client: CoreApiClient;
-  sendEmail: SendEmail;
-  baseUrl: string | null;
+  // The sender and the workspace URL cost metadata calls, so they are only
+  // set up once a reminder is due; most runs find none.
+  getSendEmail: () => Promise<SendEmail>;
+  getBaseUrl: () => Promise<string | null>;
   defaultTimeZone: string;
   now: Date;
   deadlineAt?: number;
@@ -168,17 +225,11 @@ export const runDueReminders = async ({
     client,
     connectionName: 'tasks',
     filter: buildDueReminderFilter(now),
-    selection: REMINDER_TASK_SELECTION,
+    selection: SCAN_TASK_SELECTION,
     orderBy: [{ dueAt: 'AscNullsLast' }],
     deadlineAt,
   });
   const dueTasks = selectDueReminders({ tasks: fetched.nodes, now });
-  const members = await fetchMembersByIds({
-    client,
-    memberIds: [...new Set(dueTasks.map((task) => task.assigneeId as string))],
-    deadlineAt,
-  });
-
   const result: DueRemindersResult = {
     dueCount: dueTasks.length,
     sentCount: 0,
@@ -186,6 +237,16 @@ export const runDueReminders = async ({
     skippedCount: 0,
     isComplete: fetched.isComplete,
   };
+
+  if (dueTasks.length === 0) {
+    return result;
+  }
+
+  const members = await fetchMembersByIds({
+    client,
+    memberIds: [...new Set(dueTasks.map((task) => task.assigneeId as string))],
+    deadlineAt,
+  });
 
   const deliverableTasks = dueTasks.filter((task) => {
     const isDeliverable = hasEmail(members.get(task.assigneeId as string));
@@ -197,6 +258,13 @@ export const runDueReminders = async ({
     return isDeliverable;
   });
 
+  if (deliverableTasks.length === 0) {
+    return result;
+  }
+
+  const sendEmail = await getSendEmail();
+  const baseUrl = await getBaseUrl();
+
   for (const batch of chunk(deliverableTasks, CLAIM_BATCH_SIZE)) {
     if (!hasTimeLeft(deadlineAt)) {
       result.isComplete = false;
@@ -204,51 +272,85 @@ export const runDueReminders = async ({
     }
 
     const claimedAt = new Date().toISOString();
-    const claimedIds = new Set(
-      await claimTasks({
+    const claimedTasks = await claimTasks({
+      client,
+      taskIds: batch.map((task) => task.id),
+      claimedAt,
+      deadlineAt,
+    });
+    const sentIds = new Set<string>();
+
+    try {
+      const stillDueTasks = claimedTasks.filter((task) =>
+        isReminderDue({ task: { ...task, reminderSentAt: null }, now }),
+      );
+      const newAssigneeIds = [
+        ...new Set(
+          stillDueTasks
+            .map((task) => task.assigneeId as string)
+            .filter((assigneeId) => !members.has(assigneeId)),
+        ),
+      ];
+
+      for (const [memberId, member] of await fetchMembersByIds({
         client,
-        taskIds: batch.map((task) => task.id),
+        memberIds: newAssigneeIds,
+        deadlineAt,
+      })) {
+        members.set(memberId, member);
+      }
+
+      const targetsByTaskId = await fetchTaskTargetsByTaskId({
+        client,
+        taskIds: stillDueTasks.map((task) => task.id),
+        deadlineAt,
+      });
+
+      for (const task of stillDueTasks) {
+        if (!hasTimeLeft(deadlineAt)) {
+          result.isComplete = false;
+          break;
+        }
+
+        const recipient = members.get(task.assigneeId as string);
+
+        if (!hasEmail(recipient)) {
+          result.skippedCount += 1;
+          continue;
+        }
+
+        try {
+          await sendTaskReminder({
+            task: { ...task, taskTargets: targetsByTaskId.get(task.id) },
+            recipient,
+            timeZone: resolveTimeZone({
+              memberTimeZone: recipient.timeZone,
+              fallbackTimeZone: defaultTimeZone,
+            }),
+            baseUrl,
+            sendEmail,
+          });
+          sentIds.add(task.id);
+          result.sentCount += 1;
+        } catch (error) {
+          result.failedCount += 1;
+          console.error(
+            `Task reminders could not send the reminder for task ${task.id}: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      }
+    } finally {
+      // Tasks no longer due, not deliverable, failed or left for lack of
+      // time go back so the next run decides on them again.
+      await releaseTasks({
+        client,
+        taskIds: claimedTasks
+          .map((task) => task.id)
+          .filter((taskId) => !sentIds.has(taskId)),
         claimedAt,
         deadlineAt,
-      }),
-    );
-    const unsentIds: string[] = [];
-
-    for (const task of batch.filter(({ id }) => claimedIds.has(id))) {
-      if (!hasTimeLeft(deadlineAt)) {
-        result.isComplete = false;
-        unsentIds.push(task.id);
-        continue;
-      }
-
-      const recipient = members.get(task.assigneeId as string);
-
-      if (!hasEmail(recipient)) {
-        continue;
-      }
-
-      try {
-        await sendTaskReminder({
-          task,
-          recipient,
-          timeZone: resolveTimeZone({
-            memberTimeZone: recipient.timeZone,
-            fallbackTimeZone: defaultTimeZone,
-          }),
-          baseUrl,
-          sendEmail,
-        });
-        result.sentCount += 1;
-      } catch (error) {
-        result.failedCount += 1;
-        unsentIds.push(task.id);
-        console.error(
-          `Task reminders could not send the reminder for task ${task.id}: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
+      });
     }
-
-    await releaseTasks({ client, taskIds: unsentIds, claimedAt, deadlineAt });
   }
 
   return result;

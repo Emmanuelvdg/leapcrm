@@ -144,4 +144,58 @@ describe('runDailyDigest', () => {
     expect(result.failedCount).toBe(1);
     expect(values.get(DIGEST_SENT_DATES_KEY)).toEqual({ ravi: '2026-12-05' });
   });
+
+  it('records each digest as soon as it is sent, so a run stopped midway does not resend it', async () => {
+    const { store, values } = createStore();
+    const query = vi.fn(async (request: Record<string, unknown>) =>
+      'tasks' in request
+        ? {
+            tasks: connection([
+              ...TASKS,
+              { ...TASKS[0], id: 'task-3', assigneeId: 'ravi' },
+            ]),
+          }
+        : { workspaceMembers: connection(MEMBERS) },
+    );
+    const recordedBeforeSecondSend: unknown[] = [];
+    const sendEmail = vi.fn<SendEmail>(async () => {
+      if (sendEmail.mock.calls.length === 2) {
+        recordedBeforeSecondSend.push(values.get(DIGEST_SENT_DATES_KEY));
+        throw new Error('Function timed out');
+      }
+    });
+
+    await run({
+      store,
+      sendEmail,
+      client: { query } as unknown as CoreApiClient,
+    });
+
+    expect(recordedBeforeSecondSend).toEqual([{ asha: '2026-12-05' }]);
+    expect(values.get(DIGEST_SENT_DATES_KEY)).toEqual({ asha: '2026-12-05' });
+  });
+
+  it('retries the key-value store when it is rate limited', async () => {
+    vi.useFakeTimers();
+
+    try {
+      const { store, values } = createStore();
+      const set = vi
+        .fn(store.set)
+        .mockRejectedValueOnce(new Error('Too Many Requests: '));
+      const sendEmail = vi.fn<SendEmail>(async () => {});
+
+      const promise = run({ store: { get: store.get, set }, sendEmail });
+
+      await vi.advanceTimersByTimeAsync(5_000);
+      await promise;
+
+      expect(values.get(DIGEST_SENT_DATES_KEY)).toEqual({
+        asha: '2026-12-05',
+        ravi: '2026-12-05',
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

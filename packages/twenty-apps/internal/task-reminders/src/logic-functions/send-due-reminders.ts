@@ -18,24 +18,27 @@ const handler = async (): Promise<object> => {
   const deadlineAt = computeDeadlineAt({ timeoutSeconds: TIMEOUT_SECONDS });
   const settings = readDeliverySettings((name) => process.env[name]);
 
-  if (!settings.fromAddress) {
+  const fromAddress = settings.fromAddress;
+
+  if (!fromAddress) {
     return { skipped: 'REMINDER_FROM_ADDRESS is not set' };
   }
 
   const metadataClient = new MetadataApiClient();
-  const sendEmail = await createEmailingDomainSender({
-    client: metadataClient,
-    fromAddress: settings.fromAddress,
-    deadlineAt,
-  });
 
   return runDueReminders({
     client: new CoreApiClient(),
-    sendEmail,
-    baseUrl: await fetchWorkspaceBaseUrl({
-      client: metadataClient,
-      deadlineAt,
-    }),
+    getSendEmail: () =>
+      createEmailingDomainSender({
+        client: metadataClient,
+        fromAddress,
+        deadlineAt,
+      }),
+    getBaseUrl: () =>
+      fetchWorkspaceBaseUrl({
+        client: metadataClient,
+        deadlineAt,
+      }),
     defaultTimeZone: settings.defaultTimeZone,
     now: new Date(),
     deadlineAt,

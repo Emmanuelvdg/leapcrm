@@ -9,6 +9,7 @@ import {
   signDigestPreferenceToken,
 } from 'src/utils/digest-preference-token';
 import { type SendEmail } from 'src/utils/email-sender';
+import { executeWithRetry } from 'src/utils/execute-with-retry';
 import {
   type DigestSentDates,
   groupDigestTasks,
@@ -52,9 +53,19 @@ const EMPTY_RESULT: DailyDigestResult = {
   isComplete: true,
 };
 
+const withRetry = (
+  store: KeyValueStore,
+  deadlineAt: number | undefined,
+): KeyValueStore => ({
+  get: <TValue>(key: string) =>
+    executeWithRetry(() => store.get<TValue>(key), { deadlineAt }),
+  set: (key, value) =>
+    executeWithRetry(() => store.set(key, value), { deadlineAt }),
+});
+
 export const runDailyDigest = async ({
   client,
-  store,
+  store: rawStore,
   getSendEmail,
   baseUrl,
   digestHour,
@@ -73,6 +84,7 @@ export const runDailyDigest = async ({
   now: Date;
   deadlineAt?: number;
 }): Promise<DailyDigestResult> => {
+  const store = withRetry(rawStore, deadlineAt);
   const sentDates =
     (await store.get<DigestSentDates>(DIGEST_SENT_DATES_KEY)) ?? {};
   const fetchedMembers = await fetchAllRecords<WorkspaceMemberNode>({
@@ -142,6 +154,21 @@ export const runDailyDigest = async ({
     dueCount: recipients.length,
   };
   const updatedSentDates: DigestSentDates = { ...sentDates };
+  let hasUnsavedSentDates = false;
+
+  // Saved after every sent digest, so a failure or a kill later in the run
+  // only risks resending the one in flight. A failed save is retried with
+  // the next one.
+  const saveSentDates = async () => {
+    try {
+      await store.set(DIGEST_SENT_DATES_KEY, { ...updatedSentDates });
+      hasUnsavedSentDates = false;
+    } catch (error) {
+      console.error(
+        `Task reminders could not record the digests sent so far: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  };
 
   for (const recipient of recipients) {
     if (!hasTimeLeft(deadlineAt)) {
@@ -154,6 +181,7 @@ export const runDailyDigest = async ({
     if (sections.overdue.length === 0 && sections.dueToday.length === 0) {
       result.emptyCount += 1;
       updatedSentDates[recipient.member.id] = recipient.localDateKey;
+      hasUnsavedSentDates = true;
       continue;
     }
 
@@ -181,15 +209,21 @@ export const runDailyDigest = async ({
       });
       result.sentCount += 1;
       updatedSentDates[recipient.member.id] = recipient.localDateKey;
+      hasUnsavedSentDates = true;
     } catch (error) {
       result.failedCount += 1;
       console.error(
         `Task reminders could not send the daily digest to workspace member ${recipient.member.id}: ${error instanceof Error ? error.message : String(error)}`,
       );
+      continue;
     }
+
+    await saveSentDates();
   }
 
-  await store.set(DIGEST_SENT_DATES_KEY, updatedSentDates);
+  if (hasUnsavedSentDates) {
+    await store.set(DIGEST_SENT_DATES_KEY, updatedSentDates);
+  }
 
   return { ...result, isComplete };
 };
