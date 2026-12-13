@@ -19,7 +19,9 @@ import { AddInAppCallRecordingCommand } from 'src/database/commands/upgrade-vers
 import { AddCallRecordingSummaryTabCommand } from 'src/database/commands/upgrade-version-command/2-33/2-33-workspace-command-1795318633924-add-call-recording-summary-tab.command';
 import { RebrandToYourJugaadCommand } from 'src/database/commands/upgrade-version-command/2-33/2-33-workspace-command-1795397164952-rebrand-to-your-jugaad.command';
 import { RebrandToClicksyCommand } from 'src/database/commands/upgrade-version-command/2-33/2-33-workspace-command-1795908616270-rebrand-to-clicksy.command';
+import { EnableClicksyFeatureFlagsCommand } from 'src/database/commands/upgrade-version-command/2-33/2-33-workspace-command-1797148776483-enable-clicksy-feature-flags.command';
 import { ApplicationModule } from 'src/engine/core-modules/application/application.module';
+import { FeatureFlagModule } from 'src/engine/core-modules/feature-flag/feature-flag.module';
 import { FieldMetadataEntity } from 'src/engine/metadata-modules/field-metadata/field-metadata.entity';
 import { WorkspaceCacheModule } from 'src/engine/workspace-cache/workspace-cache.module';
 import { WorkspaceMigrationRunnerModule } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/workspace-migration-runner.module';
@@ -29,6 +31,7 @@ import { WorkspaceMigrationModule } from 'src/engine/workspace-manager/workspace
   imports: [
     TypeOrmModule.forFeature([FieldMetadataEntity]),
     ApplicationModule,
+    FeatureFlagModule,
     WorkspaceCacheModule,
     WorkspaceIteratorModule,
     WorkspaceMigrationRunnerModule,
@@ -52,6 +55,7 @@ import { WorkspaceMigrationModule } from 'src/engine/workspace-manager/workspace
     AddCallRecordingSummaryTabCommand,
     RebrandToYourJugaadCommand,
     RebrandToClicksyCommand,
+    EnableClicksyFeatureFlagsCommand,
   ],
 })
 export class V2_33_UpgradeVersionCommandModule {}
