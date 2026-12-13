@@ -20,7 +20,9 @@ import { AddCallRecordingSummaryTabCommand } from 'src/database/commands/upgrade
 import { RebrandToYourJugaadCommand } from 'src/database/commands/upgrade-version-command/2-33/2-33-workspace-command-1795397164952-rebrand-to-your-jugaad.command';
 import { RebrandToClicksyCommand } from 'src/database/commands/upgrade-version-command/2-33/2-33-workspace-command-1795908616270-rebrand-to-clicksy.command';
 import { MoveAppRecordPageFieldsToGeneralCommand } from 'src/database/commands/upgrade-version-command/2-33/2-33-workspace-command-1796373061302-move-app-record-page-fields-to-general.command';
+import { EnableClicksyFeatureFlagsCommand } from 'src/database/commands/upgrade-version-command/2-33/2-33-workspace-command-1797148776483-enable-clicksy-feature-flags.command';
 import { ApplicationModule } from 'src/engine/core-modules/application/application.module';
+import { FeatureFlagModule } from 'src/engine/core-modules/feature-flag/feature-flag.module';
 import { FieldMetadataEntity } from 'src/engine/metadata-modules/field-metadata/field-metadata.entity';
 import { ViewFieldEntity } from 'src/engine/metadata-modules/view-field/entities/view-field.entity';
 import { WorkspaceCacheModule } from 'src/engine/workspace-cache/workspace-cache.module';
@@ -31,6 +33,7 @@ import { WorkspaceMigrationModule } from 'src/engine/workspace-manager/workspace
   imports: [
     TypeOrmModule.forFeature([FieldMetadataEntity, ViewFieldEntity]),
     ApplicationModule,
+    FeatureFlagModule,
     WorkspaceCacheModule,
     WorkspaceIteratorModule,
     WorkspaceMigrationRunnerModule,
@@ -55,6 +58,7 @@ import { WorkspaceMigrationModule } from 'src/engine/workspace-manager/workspace
     RebrandToYourJugaadCommand,
     RebrandToClicksyCommand,
     MoveAppRecordPageFieldsToGeneralCommand,
+    EnableClicksyFeatureFlagsCommand,
   ],
 })
 export class V2_33_UpgradeVersionCommandModule {}
